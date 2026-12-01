@@ -65,8 +65,9 @@ export function clinkerLayout(compact:boolean){
   }));
 }
 
-export function Terrain({compact}:{compact:boolean}){
-  const [map,height]=useLoader(T.TextureLoader,['/assets/basalt.webp','/assets/basalt-height.webp']);
+export function Terrain({compact,attempt=0}:{compact:boolean;attempt?:number}){
+  const suffix=attempt>0?'?retry='+attempt:'';
+  const [map,height]=useLoader(T.TextureLoader,['/assets/basalt.webp'+suffix,'/assets/basalt-height.webp'+suffix]);
   useMemo(()=>{for(const tex of [map,height]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(24,17);tex.anisotropy=4;}map.colorSpace=T.SRGBColorSpace;},[map,height]);
   const {geometry,stones}=useMemo(()=>{
     const [columns,rows]=gridResolution(compact);

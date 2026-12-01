@@ -10,8 +10,10 @@ import {buildCollectible,disposeModel} from './model';
 import {SceneLighting,Terrain,ContactShadow} from './Environment';
 import {EmberField} from './EmberField';
 import GunGestureSurface,{defaultGunView,type GunView} from './GunGestureSurface';
-import {blendScrollPose,buildScrollStory,createAssemblyPivot,createScrollPose,type ScrollPose} from './scrollStory';
+import {buildScrollStory,copyScrollPose,createScrollPose,storyBeats,type ScrollPose} from './scrollStory';
+import {createAssemblyMotion,createGunMotion} from './gunMotion';
 gsap.registerPlugin(ScrollTrigger);
+const descendingBeats=[...storyBeats].reverse();
 
 export class RenderBoundary extends Component<{children:ReactNode;fallback:ReactNode;onFailure?:()=>void},{failed:boolean}>{
   state={failed:false};
@@ -19,10 +21,10 @@ export class RenderBoundary extends Component<{children:ReactNode;fallback:React
   componentDidCatch(){this.props.onFailure?.();}
   render(){return this.state.failed?this.props.fallback:this.props.children;}
 }
-type Input={yaw:number;pitch:number;px:number;py:number;dragging:boolean};
-type Signal={open:number;inspect:number;focus:number;light:number;story:ScrollPose};
+type PointerLook={x:number;y:number};
+type Signal={open:number;inspect:number;light:number;handoff:number;story:ScrollPose};
 
-type SceneProps={orbiting:boolean;entering:boolean;entrancePose:RefObject<EntrancePose>;selectedPart:string|null;onPartSelect:(id:string)=>void;paused:boolean;inspecting:boolean;partInspecting?:boolean;reset:number;onInspect:()=>void;onReady:()=>void;onUnavailable:()=>void;hidden:boolean};
+type SceneProps={attempt?:number;orbiting:boolean;entering:boolean;entrancePose:RefObject<EntrancePose>;selectedPart:string|null;onPartSelect:(id:string)=>void;paused:boolean;inspecting:boolean;partInspecting?:boolean;reset:number;onInspect:()=>void;onReady:()=>void;onUnavailable:()=>void;hidden:boolean};
 const vertex='varying vec3 v; varying vec3 facet;void main(){v=position; facet=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
 const fragment=`varying vec3 v; varying vec3 facet;uniform float phase;uniform float radiance;
 float hash(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
@@ -57,15 +59,15 @@ function FloatingCore({paused,rig}:{paused:boolean;rig:RefObject<Signal>}){
   </group>;
 }
 type Pick=(x:number,y:number,touch:boolean)=>string|null;
-type WorldProps={orbiting:boolean;gunView:RefObject<GunView>;entering:boolean;entrancePose:RefObject<EntrancePose>;selectedPart:string|null;hoverPart:string|null;picker:RefObject<Pick>;paused:boolean;inspecting:boolean;partInspecting:boolean;input:RefObject<Input>;pin:RefObject<HTMLButtonElement|null>;rig:RefObject<Signal>;onReady:()=>void;onLost:()=>void;redraw:RefObject<()=>void>};
-function World({orbiting,gunView,entering,entrancePose,selectedPart,hoverPart,picker,paused,inspecting,partInspecting,input,pin,rig,onReady,onLost,redraw}:WorldProps){
+type WorldProps={attempt:number;orbiting:boolean;gunView:RefObject<GunView>;entering:boolean;entrancePose:RefObject<EntrancePose>;selectedPart:string|null;hoverPart:string|null;picker:RefObject<Pick>;paused:boolean;inspecting:boolean;partInspecting:boolean;pointer:RefObject<PointerLook>;pin:RefObject<HTMLButtonElement|null>;rig:RefObject<Signal>;onReady:()=>void;onLost:()=>void;redraw:RefObject<()=>void>};
+function World({attempt,orbiting,gunView,entering,entrancePose,selectedPart,hoverPart,picker,paused,inspecting,partInspecting,pointer,pin,rig,onReady,onLost,redraw}:WorldProps){
   const {size,camera,gl,invalidate}=useThree(),compact=window.matchMedia('(max-width:760px)').matches;
   useLayoutEffect(()=>{redraw.current=invalidate;return ()=>{redraw.current=()=>{};};},[invalidate,redraw]);
   const scale=size.width/size.height;
   const worldHeight=2*Math.tan(T.MathUtils.degToRad(16))*10.65,worldWidth=worldHeight*scale;
   const modelSize=Math.min(worldWidth*(compact?.150:.087),compact?1.18:1.68);
   const restX=compact?0:worldWidth*.164;
-  const frame=useRef<T.Group>(null!),orbit=useRef<T.Group>(null!),parallax=useRef<T.Group>(null!),float=useRef<T.Group>(null!),anchor=useRef<T.Group>(null!);
+  const frame=useRef<T.Group>(null!),parallax=useRef<T.Group>(null!),float=useRef<T.Group>(null!),anchor=useRef<T.Group>(null!);
   const storyGroup=useRef<T.Group>(null!),idleGroup=useRef<T.Group>(null!),coreMount=useRef<T.Group>(null!);
   const entranceGroup=useRef<T.Group>(null!);
   const sideView=useRef<T.Group>(null!);
@@ -74,19 +76,13 @@ function World({orbiting,gunView,entering,entrancePose,selectedPart,hoverPart,pi
   const crownEntry=useRef<T.Group>(null!),cradleEntry=useRef<T.Group>(null!);
   const crownInspect=useRef<T.Group>(null!),cradleInspect=useRef<T.Group>(null!);
   const coreScroll=useRef<T.Group>(null!),coreEntry=useRef<T.Group>(null!);
-  const displayed=useMemo(createScrollPose,[]);
-  const held=useMemo(createScrollPose,[]);
-  const inspectionPose=useMemo(createScrollPose,[]);
-  const handoff=useRef({mode:'story',progress:1,distance:0,fromDistance:0,yaw:0,pitch:0});
   const manual=useRef<T.Group>(null!);
-  const manualPose=useMemo(()=>({
-    axes:new T.Euler(0,0,0,'YXZ'),
-    from:new T.Quaternion(),neutral:new T.Quaternion()
-  }),[]);
-  const figure=useMemo(buildCollectible,[]),time=useRef(0),warmFrames=useRef(0);
-  const assemblyPivots=useMemo(()=>({
-    crown:createAssemblyPivot(figure.upper),cradle:createAssemblyPivot(figure.lower),
-    stock:createAssemblyPivot(figure.stock),forebody:createAssemblyPivot(figure.forebody),
+  const motion=useMemo(createGunMotion,[]);
+  const figure=useMemo(buildCollectible,[]),warmFrames=useRef(0);
+  const applyAssembly=useMemo(()=>({
+    crown:createAssemblyMotion(figure.upper),cradle:createAssemblyMotion(figure.lower),
+    stock:createAssemblyMotion(figure.stock),forebody:createAssemblyMotion(figure.forebody),
+    core:createAssemblyMotion(new T.Vector3(.08,.12,0)),
   }),[figure]);
   const targeting=useMemo(()=>({ray:new T.Raycaster(),point:new T.Vector2(),center:new T.Vector3(),offset:new T.Vector3()}),[]);
   useLayoutEffect(()=>{
@@ -111,11 +107,11 @@ function World({orbiting,gunView,entering,entrancePose,selectedPart,hoverPart,pi
   useLayoutEffect(()=>{invalidate();},[hoverPart,selectedPart,invalidate]);
   const lift=useRef<T.Group>(null!),solve=useMemo(createClearanceSolver,[]);
   const pivot=useMemo(()=>{const box=new T.Box3();for(const piece of figure.assemblies)box.expandByObject(piece,true);return box.getCenter(new T.Vector3()).negate();},[figure]);
-  const projected=useMemo(()=>new T.Vector3(),[]),camAim=useMemo(()=>new T.Vector3(),[]);
+  const projected=useMemo(()=>new T.Vector3(),[]),camAim=useMemo(()=>new T.Vector3(),[]),coreNdc=useRef(new T.Vector2(.2,0));
   useEffect(()=>()=>{figure.interaction.dispose();figure.assemblies.forEach(disposeModel);figure.labelMap.dispose();figure.finishMap.dispose();},[figure]);
   useEffect(()=>{const canvas=gl.domElement;const lose=(e:Event)=>{e.preventDefault();onLost();};canvas.addEventListener('webglcontextlost',lose);return ()=>canvas.removeEventListener('webglcontextlost',lose);},[gl,onLost]);
   useFrame((_,dt)=>{
-    const {inspect,focus,story}=rig.current;
+    const {story}=rig.current;
     const {assembly,pullback}=paused?{assembly:0,pullback:0}:entrancePose.current;
     const settle=Math.sin(assembly*13)*assembly*(1-assembly);
     rig.current.open=assembly;
@@ -126,73 +122,41 @@ function World({orbiting,gunView,entering,entrancePose,selectedPart,hoverPart,pi
     const fieldOfView=32+pullback*8;
     if(lens.fov!==fieldOfView){lens.fov=fieldOfView;lens.updateProjectionMatrix();}
     const inspectingPart=inspecting||partInspecting;
-    if(!paused&&!entering&&!inspectingPart&&!orbiting&&!input.current.dragging)time.current+=Math.min(.07,dt);
-    const mode=orbiting?'orbit':inspectingPart?'parts':'story';
-    const state=handoff.current;
-    if(mode!==state.mode){
-      blendScrollPose(held,displayed,displayed,0);
-      state.fromDistance=state.distance;
-      manualPose.from.copy(manual.current.quaternion);
-      if(orbiting){
-        // Keep the current camera angle as the starting point, with the complete gun fitted out.
-        inspectionPose.pitch=displayed.pitch;inspectionPose.yaw=displayed.yaw;
-        inspectionPose.roll=displayed.roll;inspectionPose.camera=displayed.camera;
-        inspectionPose.live=0;
-        manualPose.axes.setFromQuaternion(manual.current.quaternion);
-        state.yaw=manualPose.axes.y;state.pitch=manualPose.axes.x;
-      }
-      state.mode=mode;state.progress=0;
-    }
-    const frameDelta=Math.min(dt,.1);
-    state.progress=paused?1:Math.min(1,state.progress+frameDelta/.47);
-    const p=state.progress,weight=p*p*(3-2*p);
-    const pose=displayed;
-    const destination=orbiting?inspectionPose:inspectingPart?held:story;
-    blendScrollPose(pose,held,destination,weight);
-
-    if(orbiting){
-      const {yaw,pitch,distance}=gunView.current;
-      const response=paused?1:1-Math.exp(-frameDelta*15);
-      state.yaw=T.MathUtils.lerp(state.yaw,yaw,response);
-      state.pitch=T.MathUtils.lerp(state.pitch,pitch,response);
-      manualPose.axes.set(state.pitch,state.yaw,0);
-      manual.current.quaternion.setFromEuler(manualPose.axes);
-      // Leave room to pinch inward before the frustum fit sets the closest view.
-      const restingDistance=compact?2.55:1.8;
-      state.distance=T.MathUtils.lerp(state.distance,restingDistance+distance,response);
-    }else{
-      manual.current.quaternion.slerpQuaternions(manualPose.from,manualPose.neutral,weight);
-      state.distance=T.MathUtils.lerp(state.fromDistance,0,weight);
-    }
-
-    const closeness=pose.camera*.62+focus*1.0;
-    camera.position.set(0,1.46-pullback*.66+pose.camera*.18,10.55-pullback*5.0-closeness+state.distance);
-    camAim.set(restX*(pose.camera*.20+pullback*.45+focus*.21),.03+pose.camera*.10+pullback*.11,0);
-    const blend=paused?1:1-Math.exp(-Math.min(dt,.12)*18);
+    const mode=orbiting?'orbit':inspectingPart?'part':'story';
     const part=selectedPart?findPart(selectedPart):undefined;
-    const viewYaw=orbiting?0:part?.side===-1?Math.PI:part?.assembly==='Muzzle trim'?-Math.PI*.24:0;
-    sideView.current.rotation.y=T.MathUtils.lerp(sideView.current.rotation.y,viewYaw,paused?1:blend*.7);
-    if(Math.abs(viewYaw-sideView.current.rotation.y)<.0001)sideView.current.rotation.y=viewYaw;
-    storyGroup.current.rotation.set(pose.pitch,pose.yaw,pose.roll);
-    const idleWeight=paused?0:(1-focus)*pose.live;
-    const sweepClock=time.current%8.8;
-    figure.emissiveSweep.value=paused?-10:assembly>.01?(1-assembly)*6-3:pose.core.z>.03?pose.core.z*4.8-2.5:sweepClock<1.9?sweepClock*3.7-3.6:-10;
-    idleGroup.current.rotation.set(Math.sin(time.current*.53)*.030*idleWeight,Math.sin(time.current*.44)*.105*idleWeight,Math.sin(time.current*.39)*.035*idleWeight);
-    frame.current.position.set(restX+(compact?0:inspect*worldWidth*.012),compact?.17:.10,0);
-    frame.current.scale.setScalar(modelSize*(1+inspect*(compact?.04:.08)));
+    const showChamber=inspecting||(!orbiting&&part?.assembly==='Core chamber');
+    const visual=motion.update(mode,story,gunView.current,dt,paused,entering,compact,showChamber);
+    const {pose,userRotation,distance,idleTime,idleWeight,focus,chamber:inspect}=visual;
+    rig.current.inspect=inspect;
+    manual.current.quaternion.copy(userRotation);
+    storyGroup.current.rotation.set(pose.shot.pitch,pose.shot.yaw,pose.shot.roll,'YXZ');
+
+    const storyExit=mode==='story'?pose.shot.exit:0;
+    const handoff=mode==='story'&&!paused?rig.current.handoff:0;
+    const framing=pose.shot.framing;
+    camera.position.set(0,1.46-pullback*.66+framing*.14,10.55-pullback*5.0-framing*.46-focus+distance+storyExit*.45+handoff*.85);
+    camAim.set(restX*(framing*.16+pullback*.45+focus*.21)*(1-handoff*.35),.03+framing*.12+pullback*.11+handoff*(compact?.42:.56),0);
+    const partTurn=orbiting?0:part?.side===-1?Math.PI:part?.assembly==='Muzzle trim'?-.75:0;
+    const blend=paused?1:1-Math.exp(-Math.min(dt,.08)*12);
+    sideView.current.rotation.y=T.MathUtils.lerp(sideView.current.rotation.y,partTurn,blend);
+
+    const sweepClock=idleTime%8.8;
+    figure.emissiveSweep.value=paused?-10:assembly>.01?(1-assembly)*6-3:
+      pose.core.z>.03?pose.core.z*4.0-2.5:sweepClock<1.9?sweepClock*3.7-3.6:-10;
+    idleGroup.current.rotation.set(Math.sin(idleTime*.52)*.027*idleWeight,Math.sin(idleTime*.38)*.080*idleWeight,Math.sin(idleTime*.45)*.033*idleWeight);
+    const exitScale=(1-storyExit*(compact?.10:.12))*(1-handoff*.16);
+    frame.current.position.set(restX+(compact?0:worldWidth*(inspect*.012+framing*.042-storyExit*.012)),compact?.17:.10,0);
+    frame.current.scale.setScalar(modelSize*(1+inspect*(compact?.04:.08))*exitScale);
     const ease=paused?1:1-Math.exp(-Math.min(dt,.12)*10);
-    const pointerWeight=orbiting||inspecting?0:Math.max(.16,pose.live);
-    orbit.current.rotation.y=T.MathUtils.lerp(orbit.current.rotation.y,-.61+input.current.yaw*pointerWeight,ease);
-    orbit.current.rotation.x=T.MathUtils.lerp(orbit.current.rotation.x,.34+input.current.pitch*pointerWeight,ease);
-    orbit.current.rotation.z=.39;
-    parallax.current.rotation.y=T.MathUtils.lerp(parallax.current.rotation.y,paused||orbiting||inspectingPart?0:T.MathUtils.clamp(input.current.px,-1,1)*.073*pose.live,ease);
-    parallax.current.rotation.x=T.MathUtils.lerp(parallax.current.rotation.x,paused||orbiting||inspectingPart?0:T.MathUtils.clamp(input.current.py,-1,1)*.043*pose.live,ease);
-    float.current.position.y=Math.sin(time.current*.74)*.084*idleWeight;
-    assemblyPivots.crown(crownScroll.current,pose.crown);
-    assemblyPivots.cradle(cradleScroll.current,pose.cradle);
-    assemblyPivots.stock(stockScroll.current,pose.stock);
-    assemblyPivots.forebody(forebodyScroll.current,pose.forebody);
-    coreScroll.current.position.set(pose.core.x,pose.core.y,pose.core.z);
+    const response=mode==='story'&&!paused?pose.shot.idle:0;
+    parallax.current.rotation.y=T.MathUtils.lerp(parallax.current.rotation.y,pointer.current.x*.053*response,ease);
+    parallax.current.rotation.x=T.MathUtils.lerp(parallax.current.rotation.x,pointer.current.y*.029*response,ease);
+    float.current.position.y=Math.sin(idleTime*.68)*.072*idleWeight;
+    applyAssembly.crown(crownScroll.current,pose.crown);
+    applyAssembly.cradle(cradleScroll.current,pose.cradle);
+    applyAssembly.stock(stockScroll.current,pose.stock);
+    applyAssembly.forebody(forebodyScroll.current,pose.forebody);
+    applyAssembly.core(coreScroll.current,pose.core);
     const upperEntry=Math.pow(assembly,.78),lowerEntry=Math.pow(assembly,1.65);
     crownEntry.current.position.set(-upperEntry*.90,upperEntry*.86,upperEntry*.34);
     cradleEntry.current.position.set(lowerEntry*.85,-lowerEntry*.68,-lowerEntry*.28);
@@ -218,6 +182,7 @@ function World({orbiting,gunView,entering,entrancePose,selectedPart,hoverPart,pi
     camera.lookAt(camAim);camera.updateMatrixWorld();
     solve(lift.current,camera as T.PerspectiveCamera,float.current.position.y);
     anchor.current.getWorldPosition(projected).project(camera);
+    coreNdc.current.set(projected.x,projected.y);
     if(pin.current){
       const x=(projected.x*.5+.5)*size.width,y=(.5-projected.y*.5)*size.height;
       pin.current.style.setProperty('--pin-x',x.toFixed(2)+'px');pin.current.style.setProperty('--pin-y',y.toFixed(2)+'px');
@@ -225,8 +190,8 @@ function World({orbiting,gunView,entering,entrancePose,selectedPart,hoverPart,pi
     if(warmFrames.current===0){warmFrames.current++;invalidate();}
     else if(warmFrames.current===1){warmFrames.current++;onReady();}
   });
-  return <><SceneLighting rig={rig}/><Terrain compact={compact}/><ContactShadow x={restX} width={modelSize*6.9}/><EmberField paused={paused} compact={compact}/>
-    <group ref={lift} name="Ground clearance"><group ref={float}><group ref={frame}><group ref={entranceGroup} name="Entrance assembly"><group ref={manual} name="Direct inspection"><group ref={storyGroup} name="Scroll choreography"><group ref={idleGroup} name="Idle drift"><group ref={parallax}><group ref={orbit} name="Cinder-01"><group ref={sideView} name="Detail orientation"><group position={pivot}>
+  return <><SceneLighting rig={rig}/><Terrain compact={compact} attempt={attempt}/><ContactShadow x={restX} width={modelSize*6.9}/><EmberField paused={paused} compact={compact} coreNdc={coreNdc}/>
+    <group ref={lift} name="Ground clearance"><group ref={float}><group ref={frame}><group ref={entranceGroup} name="Entrance assembly"><group ref={manual} name="Direct inspection"><group ref={storyGroup} name="Scroll choreography"><group ref={idleGroup} name="Idle drift"><group ref={parallax}><group name="Cinder-01"><group ref={sideView} name="Detail orientation"><group position={pivot}>
       <primitive object={figure.body}/>
       <group ref={stockScroll} name="Scroll stock"><primitive object={figure.stock}/></group>
       <group ref={forebodyScroll} name="Scroll forebody"><primitive object={figure.forebody}/></group>
@@ -238,9 +203,10 @@ function World({orbiting,gunView,entering,entrancePose,selectedPart,hoverPart,pi
     </group></group></group></group></group></group></group></group></group></group></group>
   </>;
 }
-export default function HeroScene({orbiting,entering,entrancePose,selectedPart,onPartSelect,paused,inspecting,partInspecting=false,reset,onInspect,onReady,onUnavailable,hidden}:SceneProps){
+export default function HeroScene({attempt=0,orbiting,entering,entrancePose,selectedPart,onPartSelect,paused,inspecting,partInspecting=false,reset,onInspect,onReady,onUnavailable,hidden}:SceneProps){
   const stage=useRef<HTMLDivElement>(null),pin=useRef<HTMLButtonElement>(null);
-  const input=useRef<Input>({yaw:0,pitch:0,px:0,py:0,dragging:false}),gesture=useRef<{id:number;x:number;y:number;yaw:number;pitch:number;travel:number;core:boolean}|null>(null);
+  const pointer=useRef<PointerLook>({x:0,y:0});
+  const press=useRef<{id:number;x:number;y:number;moved:boolean;core:boolean}|null>(null);
   const picker=useRef<Pick>(()=>null),tip=useRef<HTMLSpanElement>(null);
   const [hoverPart,setHoverPart]=useState<string|null>(null);
   const redraw=useRef<()=>void>(()=>{});
@@ -248,50 +214,80 @@ export default function HeroScene({orbiting,entering,entrancePose,selectedPart,o
   const redrawGun=useCallback(()=>redraw.current(),[]);
   const resetGun=useCallback(()=>{gunView.current=defaultGunView();redrawGun();},[redrawGun]);
   useLayoutEffect(()=>{redraw.current();},[entering]);
-  const rig=useRef<Signal>({open:paused?0:1,inspect:0,focus:0,light:0,story:createScrollPose()});
+  const rig=useRef<Signal>({open:paused?0:1,inspect:0,light:0,handoff:0,story:createScrollPose()});
   const [ready,setReady]=useState(false),[failed,setFailed]=useState(false),[visible,setVisible]=useState(true);
   const loaded=useCallback(()=>{setReady(true);onReady();},[onReady]);
-  const lost=useCallback(()=>{setFailed(true);onUnavailable();onReady();},[onReady,onUnavailable]);
-  useLayoutEffect(()=>{input.current.yaw=0;input.current.pitch=0;resetGun();},[reset,resetGun]);
+  const lost=useCallback(()=>{setFailed(true);onUnavailable();},[onUnavailable]);
+  useLayoutEffect(resetGun,[reset,resetGun]);
   useEffect(()=>{
     const io=new IntersectionObserver(([entry])=>setVisible(entry.isIntersecting));if(stage.current)io.observe(stage.current);return ()=>io.disconnect();
   },[]);
-  useLayoutEffect(()=>{
-    const tween=gsap.to(rig.current,{inspect:inspecting||(!orbiting&&findPart(selectedPart??'')?.assembly==='Core chamber')?1:0,focus:inspecting||(!orbiting&&partInspecting)?1:0,duration:paused?0:.65,ease:'power3.inOut',overwrite:'auto',onUpdate:()=>redraw.current()});return ()=>{tween.kill();};
-  },[inspecting,orbiting,partInspecting,paused,selectedPart]);
-  useLayoutEffect(()=>{
-    const target=rig.current.story;
-    if(!ready||failed||paused||entering){blendScrollPose(target,createScrollPose(),target,0);redraw.current();return;}
-    const caption=document.querySelector<HTMLElement>('.artifact-caption .micro');
-    const restingCaption=caption?.textContent??null;
-    const header=document.querySelector('body > #root > header');
-    const ctx=gsap.context(()=>{
-      const sequence=gsap.timeline({defaults:{ease:'sine.inOut'},onUpdate:()=>{
-        if(!caption)return;
-        const progress=sequence.progress();
-        const transforming=progress>.34&&progress<.83;
-        stage.current?.toggleAttribute('data-transforming',transforming);
-        const text=progress<=.02||progress>=.99?restingCaption:
-          progress<.26?'Banking turn':progress<.43?'Chamber separation':
-          progress<.72?'Suspended core':'Reassembly';
-        if(caption.textContent!==text)caption.textContent=text;
-      },scrollTrigger:{
-        id:'cinder-story',trigger:'#loadout',start:()=>'top '+(header?.clientHeight??0)+'px',
-        end:()=>'+='+Math.round(innerHeight*(innerWidth<=760?1.85:2.25)),pin:true,
-        scrub:true,anticipatePin:1,refreshPriority:1
-      }});
-      buildScrollStory(sequence,target);
-    });
-    const refresh=requestAnimationFrame(()=>ScrollTrigger.refresh());
-    return ()=>{
-      cancelAnimationFrame(refresh);ctx.revert();
-      stage.current?.removeAttribute('data-transforming');
-      blendScrollPose(target,createScrollPose(),target,0);
-      if(caption)caption.textContent=restingCaption;
-    };
-  },[paused,ready,failed,entering]);
+  useLayoutEffect(()=>{redraw.current();},[orbiting,inspecting,partInspecting,selectedPart,paused]);
   const [compact,setCompact]=useState(()=>matchMedia('(max-width:760px)').matches);
   useEffect(()=>{const media=matchMedia('(max-width:760px)');const change=()=>setCompact(media.matches);media.addEventListener('change',change);return ()=>media.removeEventListener('change',change);},[]);
+  useLayoutEffect(()=>{
+    const target=rig.current.story,rest=createScrollPose();
+    copyScrollPose(target,rest);
+    rig.current.handoff=0;
+    const journey=document.getElementById('loadout');
+    const scene=stage.current?.closest('section') as HTMLElement|null;
+    const projectsEl=document.getElementById('projects');
+    if(failed||paused||!journey||!scene){
+      scene?.style.setProperty('--exit-progress','0');
+      projectsEl?.style.setProperty('--projects-enter','1');
+      redraw.current();
+      return;
+    }
+    const caption=scene.querySelector<HTMLElement>('.artifact-caption .micro');
+    const header=document.querySelector('body > #root > header');
+    function updateCaption(progress:number){
+      stage.current?.toggleAttribute('data-transforming',progress>.34&&progress<.84);
+      const beat=descendingBeats.find(beat=>progress>=beat.at);
+      if(caption&&beat&&caption.textContent!==beat.name)caption.textContent=beat.name;
+    }
+    function updateHandoff(progress:number){
+      const clamped=Math.max(0,Math.min(1,progress));
+      rig.current.handoff=clamped;
+      scene?.style.setProperty('--exit-progress',clamped.toFixed(4));
+      const enter=Math.min(1,clamped/.85);
+      projectsEl?.style.setProperty('--projects-enter',enter.toFixed(4));
+      redraw.current();
+    }
+    const ctx=gsap.context(()=>{
+      const sequence=gsap.timeline({
+        onUpdate:()=>updateCaption(sequence.progress()),
+        scrollTrigger:{
+          id:'cinder-story',trigger:journey,start:()=>'top '+(header?.clientHeight??0)+'px',
+          end:()=>'+='+Math.max(1,journey.offsetHeight-scene.offsetHeight),scrub:true,refreshPriority:1,
+          onRefresh:self=>updateCaption(self.progress),
+        },
+      });
+      buildScrollStory(sequence,target);
+      ScrollTrigger.create({
+        id:'cinder-exit',trigger:journey,
+        start:()=>ScrollTrigger.getById('cinder-story')?.end??0,
+        end:()=>'+='+Math.max(120,Math.round(scene.offsetHeight*.52)),
+        scrub:true,refreshPriority:0,
+        onUpdate:self=>updateHandoff(self.progress),
+        onRefresh:self=>updateHandoff(self.progress),
+      });
+    },journey);
+    ScrollTrigger.refresh();
+    const refresh=requestAnimationFrame(()=>ScrollTrigger.refresh());
+    let resizeRaf=0;
+    const ro=new ResizeObserver(()=>{
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf=requestAnimationFrame(()=>ScrollTrigger.refresh());
+    });
+    ro.observe(journey);ro.observe(scene);
+    return ()=>{
+      ro.disconnect();cancelAnimationFrame(resizeRaf);cancelAnimationFrame(refresh);
+      ctx.revert();copyScrollPose(target,rest);rig.current.handoff=0;
+      scene.style.setProperty('--exit-progress','0');
+      projectsEl?.style.setProperty('--projects-enter','1');
+      updateCaption(0);
+    };
+  },[failed,paused,compact]);
   const fallback=<div className="scene-poster" role="img" aria-label="Cinder-01 with its illuminated amber core above volcanic ground"/>;
   function hoverAt(x:number,y:number){
     if(!stage.current)return;
@@ -302,39 +298,46 @@ export default function HeroScene({orbiting,entering,entrancePose,selectedPart,o
       tip.current.style.top=Math.max(0,y-bounds.top-30)+'px';
     }
   }
-  function release(){gesture.current=null;input.current.dragging=false;stage.current?.classList.remove('dragging');}
+  function onSelect(x:number,y:number,touch:boolean){
+    const id=picker.current(x,y,touch);
+    if(id)onPartSelect(id);
+  }
   return <div className="scene" ref={stage} data-ready={ready||failed} data-mode={failed?'poster':'live'}
-    onPointerDown={e=>{if(orbiting||failed||inspecting||e.button!==0||!e.isPrimary)return;
-      gesture.current={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:input.current.yaw,pitch:input.current.pitch,travel:0,core:!!(e.target instanceof Element&&e.target.closest('.core-pin'))};
-      e.currentTarget.setPointerCapture(e.pointerId);}}
-    onPointerMove={e=>{if(orbiting)return;const p=gesture.current;const rect=e.currentTarget.getBoundingClientRect();
-      input.current.px=2*(e.clientX-rect.left)/rect.width-1;input.current.py=2*(e.clientY-rect.top)/rect.height-1;
-      if(!p&&!inspecting&&!failed&&e.pointerType!=='touch')hoverAt(e.clientX,e.clientY);
-      if(!p||p.id!==e.pointerId)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.travel=Math.max(p.travel,Math.hypot(dx,dy));
-      if(p.travel>6){setHoverPart(null);input.current.dragging=true;stage.current?.classList.add('dragging');redraw.current();input.current.yaw=T.MathUtils.clamp(p.yaw+dx*.008,-1.45,1.45);input.current.pitch=T.MathUtils.clamp(p.pitch+dy*.005,-.72,.75);}}}
-    onPointerLeave={()=>{setHoverPart(null);input.current.px=0;input.current.py=0;}}
-    onPointerUp={e=>{if(orbiting)return;const p=gesture.current;
-      if(p&&p.travel<6){
-        if(p.core&&!partInspecting){pin.current?.focus({preventScroll:true});onInspect();}
-        else{const id=picker.current(e.clientX,e.clientY,e.pointerType==='touch');if(id){stage.current?.focus({preventScroll:true});onPartSelect(id);}}
-      }
-      release();}} onLostPointerCapture={release} onPointerCancel={release}
-    onKeyDown={e=>{if(orbiting||inspecting||failed||e.target!==e.currentTarget)return;
-      if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','Enter',' '].includes(e.key))return;
-      e.preventDefault();redraw.current();if(e.key==='Enter'||e.key===' ')onInspect();if(e.key==='Home'){input.current.yaw=0;input.current.pitch=0;}
-      if(e.key==='ArrowRight'||e.key==='ArrowLeft')input.current.yaw=T.MathUtils.clamp(input.current.yaw+(e.key==='ArrowRight'?.20:-.20),-1.45,1.45);
-      if(e.key==='ArrowUp'||e.key==='ArrowDown')input.current.pitch=T.MathUtils.clamp(input.current.pitch+(e.key==='ArrowUp'?-.15:.15),-.72,.75);}}
-    tabIndex={orbiting||failed||inspecting?-1:0} role="group" aria-label="Cinder-01 collectible. Arrow keys rotate, Home resets, Enter inspects.">
+    onPointerDown={event=>{
+      if(orbiting||failed||inspecting||event.button!==0||!event.isPrimary)return;
+      const core=event.target instanceof Element&&!!event.target.closest('.core-pin');
+      press.current={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false,core};
+    }}
+    onPointerMove={event=>{
+      if(orbiting||failed||inspecting)return;
+      const bounds=event.currentTarget.getBoundingClientRect();
+      const p=press.current;
+      if(p?.id===event.pointerId&&Math.hypot(event.clientX-p.x,event.clientY-p.y)>7)p.moved=true;
+      if(event.pointerType==='touch')return;
+      pointer.current.x=T.MathUtils.clamp(2*(event.clientX-bounds.left)/bounds.width-1,-1,1);
+      pointer.current.y=T.MathUtils.clamp(2*(event.clientY-bounds.top)/bounds.height-1,-1,1);
+      if(!p)hoverAt(event.clientX,event.clientY);
+    }}
+    onPointerLeave={()=>{
+      if(!orbiting)press.current=null;
+      setHoverPart(null);pointer.current.x=0;pointer.current.y=0;
+    }}
+    onPointerUp={event=>{
+      const p=press.current;press.current=null;
+      if(orbiting||!p||p.id!==event.pointerId||p.moved||Math.hypot(event.clientX-p.x,event.clientY-p.y)>7)return;
+      if(p.core){pin.current?.focus({preventScroll:true});onInspect();}
+      else onSelect(event.clientX,event.clientY,event.pointerType==='touch');
+    }}
+    onPointerCancel={()=>{press.current=null;}}>
     {failed?fallback:<RenderBoundary fallback={fallback} onFailure={lost}><Canvas frameloop={visible&&!hidden?(paused?'demand':'always'):'never'} camera={{fov:32,near:.1,far:72}} dpr={[.8,compact?1.15:1.5]} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}}>
-      <World orbiting={orbiting} gunView={gunView} entering={entering} entrancePose={entrancePose} picker={picker} selectedPart={selectedPart} hoverPart={hoverPart} input={input} rig={rig} pin={pin} paused={paused} inspecting={inspecting} partInspecting={partInspecting} onReady={loaded} onLost={lost} redraw={redraw}/>
+      <World attempt={attempt} orbiting={orbiting} gunView={gunView} entering={entering} entrancePose={entrancePose} picker={picker} selectedPart={selectedPart} hoverPart={hoverPart} pointer={pointer} rig={rig} pin={pin} paused={paused} inspecting={inspecting} partInspecting={partInspecting} onReady={loaded} onLost={lost} redraw={redraw}/>
     </Canvas></RenderBoundary>}
     {!failed&&<button ref={pin} className="core-pin" aria-label="Inspect energy core" tabIndex={inspecting?-1:0} hidden={orbiting||inspecting||partInspecting||!ready}
       onClick={e=>{if(e.detail===0)onInspect();}}><span className="pin-line"/><span className="pin-tag">Energy core <b>+</b></span></button>}
     {orbiting&&!failed&&<GunGestureSurface view={gunView} onChange={redrawGun} onReset={resetGun}
       onHover={hoverAt} onLeave={()=>setHoverPart(null)}
-      onSelect={(x,y,touch)=>{const id=picker.current(x,y,touch);if(id)onPartSelect(id);}}/>}
-    <span ref={tip} className="part-tip" hidden={!hoverPart||inspecting||input.current.dragging} aria-hidden="true">{findPart(hoverPart??'')?.label}</span>
-    {!ready&&!failed&&<span className="loading" role="status">Preparing collectible…</span>}
+      onSelect={onSelect}/>}
+    <span ref={tip} className="part-tip" hidden={!hoverPart||inspecting} aria-hidden="true">{findPart(hoverPart??'')?.label}</span>
+    {!ready&&!failed&&!entering&&<span className="loading" role="status">Preparing collectible…</span>}
   </div>;
 }
-

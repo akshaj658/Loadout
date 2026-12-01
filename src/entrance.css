@@ -1,23 +1,185 @@
-.entrance{position:fixed;inset:0;z-index:30;isolation:isolate;overflow:hidden;display:grid;place-items:center;perspective:750px}
-.entrance-veil,.entrance-smoke,.entrance-ambient{position:absolute;inset:0;pointer-events:none}
-.entrance-veil{background:radial-gradient(ellipse at 50% 48%,#462e23d9 0%,#1a1916eb 48%,#171815f5 90%)}
-.entrance-smoke{z-index:2;opacity:0;inset:-28%;background: url('/assets/smoke-front.webp') center / 100% 100% no-repeat,radial-gradient(ellipse at 47% 53%,#726252d9,transparent 68%);transform-origin:40% 55%}
-.entrance-smoke-tail{background-position:50% 42%;filter:blur(9px)}
-.entrance-crystal{width:clamp(218px,31vmin,350px);aspect-ratio:1;transform-style:preserve-3d;pointer-events:none;z-index:3}
-.crystal-defs{display:block;position:absolute;width:0;height:0}
-.crystal-fragment{position:absolute;inset:0;transform-origin:50% 50%;filter:drop-shadow(0 0 6px #ff792f76)}
-.crystal-fragment svg{width:100%;overflow:visible}
-.crystal-stroke,.crystal-pulse{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
-.crystal-edge{stroke:#ff7d39;stroke-width:2.2}
-.crystal-vein{stroke:#ffe6b8;stroke-width:1}
-.crystal-pulse{stroke:#fff2c6;stroke-width:2.8;opacity:0;filter:drop-shadow(0 0 2px #fca15e)}
-.crystal-center{position:absolute;left:50%;top:50%;width:12px;aspect-ratio:1;border-radius:50%;translate:-50% -50%;background:radial-gradient(circle at 41% 38%,#fff9d5,#ffca71 36%,#e74c0c 69%,#76240e);box-shadow:0 0 14px 3px #ff80184d}
-.entrance-controls{z-index:4;position:absolute;bottom:max(32px,8svh);left:50%;translate:-50% 0;display:flex;align-items:center;flex-direction:column;gap:12px;width:max-content}
-.entrance-controls p{color:#ded0c1;font:11px var(--mono);letter-spacing:.09em}
-.entrance-controls button{border:1px solid #b7906d70;min-height:44px;padding:0 15px;border-radius:3px;color:#f5c69e;font-size:12px;background:#1c180fbb}
-.entrance-controls button span{margin-left:6px}
-[data-entering=true] .identity>*{opacity:0;transform:translateY(12px)}
-body>#root>header[data-entering=true],#loadout[data-entering=true] .hero-foot,#loadout[data-entering=true] .artifact-caption,#loadout[data-entering=true] .artifact-code,#loadout[data-entering=true] .core-pin{opacity:0}
+.entrance {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    perspective: 750px
+}
 
-.entrance-ambient svg{position:absolute;fill:#ba6b41;opacity:.21;animation:ambient-flake 12s var(--drift-delay) linear infinite}
-@keyframes ambient-flake{0%{transform:translate(-45px,-38px);opacity:0}15%,80%{opacity:.21}100%{transform:translate(125px,75px) rotate(43deg);opacity:0}}
+.entrance-veil,
+.entrance-smoke,
+.entrance-ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none
+}
+
+.entrance-veil {
+    background: radial-gradient(ellipse at 50% 48%, #462e23f5 0%, #1a1916fa 48%, #171815fc 90%)
+}
+
+.entrance-smoke {
+    z-index: 2;
+    opacity: 0;
+    inset: -28%;
+    background: url('/assets/smoke-front.webp') center / 100% 100% no-repeat, radial-gradient(ellipse at 47% 53%, #726252d9, transparent 68%);
+    transform-origin: 40% 55%
+}
+
+.entrance-smoke-tail {
+    background-position: 50% 42%;
+    filter: blur(9px)
+}
+
+.entrance-crystal {
+    width: clamp(218px, 31vmin, 350px);
+    aspect-ratio: 1;
+    transform-style: preserve-3d;
+    pointer-events: none;
+    z-index: 3
+}
+
+.crystal-defs {
+    display: block;
+    position: absolute;
+    width: 0;
+    height: 0
+}
+
+.crystal-fragment {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 50%;
+    filter: drop-shadow(0 0 6px #ff792f76)
+}
+
+.crystal-fragment svg {
+    width: 100%;
+    overflow: visible
+}
+
+.crystal-stroke,
+.crystal-pulse {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1
+}
+
+.crystal-edge {
+    stroke: #ff7d39;
+    stroke-width: 2.2
+}
+
+.crystal-vein {
+    stroke: #ffe6b8;
+    stroke-width: 1
+}
+
+.crystal-pulse {
+    stroke: #fff2c6;
+    stroke-width: 2.8;
+    opacity: 0;
+    filter: drop-shadow(0 0 2px #fca15e)
+}
+
+.crystal-center {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 12px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    translate: -50% -50%;
+    background: radial-gradient(circle at 41% 38%, #fff9d5, #ffca71 36%, #e74c0c 69%, #76240e);
+    box-shadow: 0 0 14px 3px #ff80184d
+}
+
+.entrance-controls {
+    z-index: 4;
+    position: absolute;
+    bottom: max(32px, 8svh);
+    left: 50%;
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    gap: 12px;
+    width: max-content
+}
+
+.entrance-controls p {
+    color: #ded0c1;
+    font: 11px var(--mono);
+    letter-spacing: .09em
+}
+
+.entrance-controls button {
+    border: 1px solid #b7906d70;
+    min-height: 44px;
+    padding: 0 15px;
+    border-radius: 3px;
+    color: #f5c69e;
+    font-size: 12px;
+    background: #1c180fbb
+}
+
+.entrance-controls button span {
+    margin-left: 6px
+}
+
+.entrance-error-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center
+}
+
+.entrance-controls .entrance-fallback {
+    background: var(--orange, #ff9859);
+    color: #241c14;
+    border-color: transparent;
+    font-weight: 600
+}
+
+[data-entering=true] .identity>* {
+    opacity: 0;
+    transform: translateY(12px)
+}
+
+body>#root>header[data-entering=true],
+#loadout-scene[data-entering=true] .hero-foot,
+#loadout-scene[data-entering=true] .artifact-caption,
+#loadout-scene[data-entering=true] .artifact-code,
+#loadout-scene[data-entering=true] .core-pin {
+    opacity: 0
+}
+
+.entrance-ambient svg {
+    position: absolute;
+    fill: #ba6b41;
+    opacity: .21;
+    animation: ambient-flake 12s var(--drift-delay) linear infinite
+}
+
+@keyframes ambient-flake {
+    0% {
+        transform: translate(-45px, -38px);
+        opacity: 0
+    }
+
+    15%,
+    80% {
+        opacity: .21
+    }
+
+    100% {
+        transform: translate(125px, 75px) rotate(43deg);
+        opacity: 0
+    }
+}

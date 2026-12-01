@@ -7,22 +7,34 @@ export const armShapes=[
 export const fissure='M128 125 126 103 129 83 126 64 130 43 128 17 M127 103 105 86 M128 82 151 60 M127 62 105 42 M128 102 151 89';
 export const armAngles=[0,60,120,180,240,300];
 
+// 3 columns (shape variants) x 3 rows (crisp midground, atmospheric soft, foreground bokeh).
 export function createFlakeAtlas(){
-  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=256;
-  const ctx=canvas.getContext('2d')!;
+  const sharp=document.createElement('canvas');sharp.width=768;sharp.height=256;
+  const sctx=sharp.getContext('2d')!;
   armShapes.forEach((shape,index)=>{
     const points=shape.split(' ').map(s=>s.split(',').map(Number));
-    const gradient=ctx.createRadialGradient(128,129,4,128,129,120);
+    const gradient=sctx.createRadialGradient(128,129,4,128,129,115);
     gradient.addColorStop(0,'#ffab3e');gradient.addColorStop(.22,'#6b150a');gradient.addColorStop(.67,'#ad3510');gradient.addColorStop(1,'#ff9c40');
-    ctx.save();ctx.translate(256*index,0);
+    sctx.save();
+    sctx.translate(256*index+128,128);
+    sctx.scale(.88,.88);
+    sctx.translate(-128,-128);
     for(const angle of armAngles){
-      ctx.save();ctx.translate(128,128);ctx.rotate(angle*Math.PI/180);ctx.translate(-128,-128);
-      ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
-      ctx.fillStyle=gradient;ctx.fill();ctx.lineWidth=3.8;ctx.strokeStyle='#ff9f4e';ctx.stroke();
-      ctx.lineWidth=2.4;ctx.strokeStyle='#ffeac4';ctx.stroke(new Path2D(fissure));
-      ctx.restore();
+      sctx.save();sctx.translate(128,128);sctx.rotate(angle*Math.PI/180);sctx.translate(-128,-128);
+      sctx.beginPath();points.forEach(([x,y],i)=>i?sctx.lineTo(x,y):sctx.moveTo(x,y));sctx.closePath();
+      sctx.fillStyle=gradient;sctx.fill();sctx.lineWidth=3.6;sctx.strokeStyle='#ff9f4e';sctx.stroke();
+      sctx.lineWidth=2.2;sctx.strokeStyle='#ffeac4';sctx.stroke(new Path2D(fissure));
+      sctx.restore();
     }
-    ctx.restore();
+    sctx.restore();
   });
-  return canvas;
+
+  const atlas=document.createElement('canvas');atlas.width=768;atlas.height=768;
+  const ctx=atlas.getContext('2d')!;
+  ctx.drawImage(sharp,0,0);
+  // Row 1: distant atmospheric softness
+  ctx.save();ctx.filter='blur(2.4px)';ctx.drawImage(sharp,0,256);ctx.restore();
+  // Row 2: foreground soft-focus bokeh
+  ctx.save();ctx.filter='blur(6.5px)';ctx.drawImage(sharp,0,512);ctx.restore();
+  return atlas;
 }
