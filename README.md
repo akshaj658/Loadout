@@ -34,3 +34,7 @@ Open [the local production preview](http://127.0.0.1:4173/). The build type-chec
 React and Framer Motion handle the interface. React Three Fiber and Three.js render the models, and GSAP drives the entrance and scroll sequences. The site requires no API keys or backend. External destinations open when selected. WebGL previews have static artwork fallbacks.
 
 The bundled Inter font is distributed under its [SIL Open Font License](public/assets/Inter-LICENSE.txt).
+
+## Brand assets
+
+The supplied PNG and its responsive WebP wordmarks, favicon, app icon, and social card are in `public/assets/brand/`. Set `SITE_URL` to the full deployed homepage URL when building for a public host. Vite uses it to create absolute social-preview URLs, including any repository subpath. For local previews, those URLs resolve relative to the page.

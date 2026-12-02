@@ -4,13 +4,14 @@ import { motion, MotionConfig } from 'framer-motion';
 import Entrance, { type EntrancePose } from './Entrance';
 import { entranceSession, getEntrancePhase } from './entranceSession';
 import { projects } from './projects';
-import { Icon, Mark } from './Icons';
+import { Icon } from './Icons';
 import PartsInspector from './PartsInspector';
 import ProjectLoadout from './ProjectLoadout';
 import { createCorePreviews, type CoreOrientation } from './corePreview';
 import CursorCompanion from './CursorCompanion';
 import DeveloperProfile from './DeveloperProfile';
 import { profile } from './profile';
+import Wordmark from './Wordmark';
 import './style.css';
 
 const HeroScene = lazy(() => import('./scene/HeroScene'));
@@ -32,9 +33,19 @@ function LandingNavigation({ entering }: { entering: boolean }) {
       setActive(window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2 ? 'about' : current || 'loadout');
     }; window.addEventListener('scroll', update, { passive: true }); update(); return () => window.removeEventListener('scroll', update);
   }, [entering]);
-  return <header inert={entering} data-entering={entering}><a className="brand" href="#loadout" aria-label="Akshaj, home"><Mark /><strong>AKSHAJ<span>.</span></strong></a>
+  return <header inert={entering} data-entering={entering}><a className="brand-link nav-brand" href="#loadout" aria-label="Akshaj, home">
+    <Wordmark sizes="(max-width: 760px) clamp(120px, 34vw, 164px), clamp(172px, 18vw, 236px)" />
+  </a>
     <nav aria-label="Main navigation">{sections.map(id => <a key={id} href={'#' + id} aria-current={active === id ? 'location' : undefined}>{id[0].toUpperCase() + id.slice(1)}</a>)}</nav>
-    <a className="github" href={profile.github} target="_blank" rel="noreferrer"><Icon name="github" size={16} /><span>GitHub</span><Icon name="external" size={12} /></a></header>;
+    <a className="github" href={profile.github} aria-label="GitHub" target="_blank" rel="noreferrer"><Icon name="github" size={16} /><span>GitHub</span><Icon name="external" size={12} /></a></header>;
+}
+function LandingFooter({ entering }: { entering: boolean }) {
+  return <footer className="site-footer" inert={entering}>
+    <a className="brand-link footer-brand" href="#loadout" aria-label="Akshaj, back to top">
+      <Wordmark sizes="(max-width: 760px) 158px, 188px" loading="lazy" />
+    </a>
+    <a className="footer-source" href={profile.github} target="_blank" rel="noreferrer">GitHub <Icon name="external" size={13} /></a>
+  </footer>;
 }
 function HeroIdentity({ inspect, disabled, orbiting }: { inspect: (button: HTMLButtonElement) => void; disabled: boolean; orbiting: boolean }) {
   return <div className="identity">
@@ -97,7 +108,7 @@ function LandingPage() {
     } else {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
-    if (entranceSession.focusAfterReveal) document.querySelector<HTMLElement>('.brand')?.focus({ preventScroll: true });
+    if (entranceSession.focusAfterReveal) document.querySelector<HTMLElement>('.nav-brand')?.focus({ preventScroll: true });
   }, [entering]);
   const [ready, setReady] = useState(false), [failed, setFailed] = useState(false), [reset, setReset] = useState(0), [sceneAttempt, setSceneAttempt] = useState(0);
   const [inspect, setInspect] = useState(false), [detail, setDetail] = useState(false), [project, setProject] = useState(0), [layer, setLayer] = useState(0);
@@ -194,6 +205,7 @@ return <MotionConfig reducedMotion={paused ? 'always' : 'never'}><a className="s
   </section></div>
     <ProjectLoadout index={project} previews={previews} paused={paused} covered={inspect || detail} onSelect={setProject} onInspect={openProjectDetails} />
     <DeveloperProfile entering={entering} paused={paused} /></main>
+  <LandingFooter entering={entering} />
   {entering && <Entrance phase={phase} pose={entrancePose} ready={ready} failed={failed} paused={paused} onRetry={retryScene} />}
   {inspect && <CoreInspector index={project} paused={paused} layer={layer} setLayer={setLayer} onClose={close} onDetails={() => { detailOrigin.current = document.querySelector(".inspection-card")?.getBoundingClientRect(); setInspect(false); setLayer(hotspotLayers[project][layer]); setDetail(true); }} />}
   {detail && <Suspense fallback={<div className="loading" role="status">Loading project details…</div>}><ProjectDetails index={project} paused={paused} initialLayer={layer} origin={detailOrigin.current} initialOrientation={detailOrientation.current} onClose={close} /></Suspense>}

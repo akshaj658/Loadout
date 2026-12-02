@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { assetUrl } from './assets';
 import { entranceSession, type EntrancePhase } from './entranceSession';
 import { armShapes, armAngles, fissure } from './scene/flakeDesign';
+import Wordmark from './Wordmark';
 import './entrance.css';
 
 export type EntrancePose = { assembly: number; pullback: number; light: number };
@@ -65,6 +66,7 @@ export default function Entrance({ phase, pose, ready, failed, paused, onRetry }
       const center = $('.crystal-center');
       const fragments = $('.crystal-fragment');
       const pulse = $('.crystal-pulse');
+      const wordmark = $('.entrance-wordmark');
       const motion = gsap.timeline({
         paused: true,
         onUpdate: () => { entranceSession.time = motion.time(); },
@@ -75,7 +77,8 @@ export default function Entrance({ phase, pose, ready, failed, paused, onRetry }
       if (reduced) {
         motion.set($('.crystal-face'), { opacity: 1 })
           .set($('.crystal-stroke'), { strokeDashoffset: 0 })
-          .set(pulse, { opacity: .22, strokeDashoffset: 0 });
+          .set(pulse, { opacity: .22, strokeDashoffset: 0 })
+          .set(wordmark, { opacity: 1 }, loaderComplete);
       } else {
         motion.set($('.crystal-face'), { opacity: .04 })
           .set(fragments, { opacity: .24 })
@@ -99,7 +102,8 @@ export default function Entrance({ phase, pose, ready, failed, paused, onRetry }
           .to(center, { scale: 1.38, duration: 1.10, ease: 'sine.inOut' }, 3.65)
           .to(center, { scale: 1, duration: 1.10, ease: 'power2.out' }, 4.75)
           .to(pulse, { opacity: .95, strokeDashoffset: 0, duration: .78, ease: 'power2.out' }, 4.35)
-          .to(pulse, { opacity: .20, duration: .78, ease: 'sine.out' }, 5.17);
+          .to(pulse, { opacity: .20, duration: .78, ease: 'sine.out' }, 5.17)
+          .fromTo(wordmark, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: .53, ease: 'sine.out' }, 5.72);
       }
 
       motion.call(() => setStageStep(1), [], 2.15)
@@ -134,6 +138,7 @@ export default function Entrance({ phase, pose, ready, failed, paused, onRetry }
           .to(front, { xPercent: 31, opacity: 0, duration: .83, ease: 'sine.inOut' }, 'reveal+=0.84')
           .to(back, { xPercent: 39, opacity: 0, duration: 1.01, ease: 'sine.inOut' }, 'reveal+=0.89')
           .to($('.entrance-controls'), { opacity: 0, duration: .20 }, 'reveal+=0.22')
+          .to(wordmark, { opacity: 0, duration: .44, ease: 'sine.inOut' }, 'reveal+=0.74')
           .to('body>#root>header', { opacity: 1, duration: .34, ease: 'sine.out' }, 'reveal+=1.16')
           .to('#loadout-scene .identity > *', { opacity: 1, y: 0, duration: .42, stagger: .06, ease: 'power2.out' }, 'reveal+=1.23')
           .to({}, { duration: .01 }, revealStart + revealDuration - .01);
@@ -187,6 +192,7 @@ export default function Entrance({ phase, pose, ready, failed, paused, onRetry }
         </g>
       </svg></div>)}
     </div>
+    <Wordmark className="entrance-wordmark" sizes="(max-height: 560px) 208px, min(54vw, 258px)" />
     <div className="entrance-controls">
       <p role="status">{statusText}</p>
 

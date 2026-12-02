@@ -137,22 +137,9 @@
   pointer-events: none;
 }
 
-.profile-monogram {
-  display: block;
-  padding-right: .085em;
-  margin-top: -.08em;
-  font-size: clamp(132px, 16vw, 248px);
-  font-weight: 780;
-  letter-spacing: -.085em;
-  line-height: 1;
-  color: #ba9b80;
-  background:
-    repeating-linear-gradient(97deg, transparent 0 2px, #d4b4a02b 2px 3px, transparent 3px 6px),
-    linear-gradient(160deg, #eae0cd 9%, #b8a18a 33%, #7f6757 52%, #4d4136 74%, #b59273 89%);
-  -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: .55px #c5a38a67;
-  background-clip: text;
-  filter: drop-shadow(0 10px 8px #0806048c);
+.profile-identity .profile-wordmark {
+  position: relative;
+  width: min(83%, 320px);
 }
 
 .profile-location {
@@ -406,7 +393,7 @@
     border-bottom: 0;
   }
   .profile-etching { inset: 13px; }
-  .profile-monogram { font-size: clamp(110px, 30vw, 156px); }
+  .profile-identity .profile-wordmark { width: min(79%, 264px); }
   .profile-location { left: 22px; bottom: 22px; font-size: 9px; }
   .profile-content { border-left-color: #5b4b3e; border-top-color: #aa7c57; padding: clamp(16px, 4.3vw, 27px); }
   .profile-section .profile-title h2 { font-size: clamp(53px, 15vw, 79px); }

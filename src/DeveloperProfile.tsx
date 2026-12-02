@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Icon } from './Icons';
 import { dossier, profile } from './profile';
+import Wordmark from './Wordmark';
 import './profile.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -50,7 +51,7 @@ export default function DeveloperProfile({ entering, paused }: { entering: boole
         .fromTo('.profile-scan', { xPercent: -145 }, { xPercent: 380, duration: .69, ease: 'sine.inOut' }, .1)
         .fromTo('.profile-scan', { opacity: 0 }, { opacity: .88, duration: .19, ease: 'sine.out' }, .13)
         .to('.profile-scan', { opacity: 0, duration: .24, ease: 'sine.in' }, .55)
-        .fromTo('.profile-monogram', { opacity: .26, y: 7 }, { opacity: 1, y: 0, duration: .37, ease: 'power2.out' }, .21)
+        .fromTo('.profile-wordmark', { opacity: .26, y: 7 }, { opacity: 1, y: 0, duration: .37, ease: 'power2.out' }, .21)
         .fromTo('[data-profile-intro]', { y: 9, opacity: .52 },
           { y: 0, opacity: 1, duration: .34, stagger: .064, ease: 'power2.out' }, .34);
     }, node);
@@ -136,7 +137,7 @@ export default function DeveloperProfile({ entering, paused }: { entering: boole
 
       <div className="profile-identity" aria-hidden="true">
         <div className="profile-etching" />
-        <span className="profile-monogram">{profile.initial}</span>
+        <Wordmark className="profile-wordmark" sizes="(max-width: 690px) 264px, 320px" loading="lazy" />
         <span className="profile-location">{profile.location}</span>
       </div>
 

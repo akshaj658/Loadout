@@ -42,6 +42,34 @@
     z-index: 3
 }
 
+.entrance .entrance-wordmark {
+    position: absolute;
+    z-index: 3;
+    left: 50%;
+    top: calc(50% + clamp(109px, 15.5vmin, 175px) + 13px);
+    translate: -50% 0;
+    width: min(54vw, 258px);
+    opacity: 0;
+    pointer-events: none
+}
+
+@media (max-height: 560px) {
+    .entrance .entrance-crystal { width: clamp(132px, 32svh, 182px); }
+    .entrance .entrance-wordmark {
+        top: calc(50% + clamp(66px, 16svh, 91px) + 9px);
+        width: min(50vw, 208px);
+    }
+}
+
+@media (max-height: 410px) and (orientation: landscape) {
+    .entrance .entrance-wordmark {
+        left: 75%;
+        top: 50%;
+        translate: -50% -50%;
+        width: min(26vw, 180px);
+    }
+}
+
 .crystal-defs {
     display: block;
     position: absolute;

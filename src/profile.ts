@@ -2,7 +2,6 @@ import { projects } from './projects';
 
 export const profile = {
   name: 'Akshaj',
-  initial: 'A',
   role: 'Developer.',
   interest: 'Gamer.',
   school: 'Scaler School of Technology',

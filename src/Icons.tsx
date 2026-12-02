@@ -12,4 +12,3 @@ const paths: Record<IconName, React.ReactNode> = {
     layers: <path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 17l9 5 9-5" />
 };
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) { return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>; }
-export function Mark() { return <svg className="brand-mark" viewBox="0 0 40 34" aria-hidden="true"><path fill="currentColor" d="M1 31 15 3h7L9 31zm13 0 9-19 7 1-9 18zm11 0 5-11 8 11z" /></svg>; }
