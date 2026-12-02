@@ -1,4 +1,4 @@
-export type IconName = 'arrow' | 'external' | 'crosshair' | 'github' | 'linkedin' | 'mail' | 'copy' | 'rotate' | 'pause' | 'play' | 'drag' | 'down' | 'close' | 'layers';
+export type IconName = 'arrow' | 'external' | 'crosshair' | 'github' | 'linkedin' | 'mail' | 'copy' | 'rotate' | 'pause' | 'play' | 'drag' | 'down' | 'close' | 'layers' | 'menu';
 const paths: Record<IconName, React.ReactNode> = {
     arrow: <path d="M4 12h15m-6-6 6 6-6 6" />, external: <path d="M6 18 18 6M7 6h11v11" />,
     linkedin: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 11v6m4 0v-6m0 3a2.5 2.5 0 0 1 5 0v3"/><circle cx="8" cy="7.5" r=".5" fill="currentColor"/></>,
@@ -9,6 +9,7 @@ const paths: Record<IconName, React.ReactNode> = {
     rotate: <path d="M4 10a8 8 0 1 1 1.5 7M4 4v6h6" />, pause: <path d="M8 5v14m8-14v14" />, play: <path d="m8 5 10 7-10 7z" />,
     drag: <><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-27 12 12)" /><circle cx="12" cy="12" r="3" /></>,
     down: <path d="M12 3v17m-6-6 6 6 6-6" />, close: <path d="m5 5 14 14M5 19 19 5" />,
+    menu: <path d="M4 6h16M4 12h16M4 18h16" />,
     layers: <path d="m3 8 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 17l9 5 9-5" />
 };
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) { return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>; }

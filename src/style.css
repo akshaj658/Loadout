@@ -87,74 +87,14 @@ p {
   background: var(--ash)
 }
 
-body>#root>header {
-  height: 76px;
-  padding: 0 var(--gutter);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-  background: #181916;
-  position: relative;
-  z-index: 5
-}
-
 h1 span,
 .content-section h2>span {
   color: var(--orange)
 }
 
-nav {
-  display: flex;
-  gap: 33px;
-  align-items: center
-}
-
-nav a,
-.github {
-  font-size: 12px;
-  font-weight: 560
-}
-
-nav a {
-  color: #b5b3ab;
-  text-transform: capitalize;
-  position: relative;
-  padding: 14px 0
-}
-
-nav a[aria-current] {
-  color: var(--paper)
-}
-
-nav a[aria-current]:before {
-  content: '';
-  width: 4px;
-  height: 4px;
-  position: absolute;
-  left: -11px;
-  top: 50%;
-  background: var(--orange);
-  border-radius: 50%;
-  transform: translateY(-50%)
-}
-
 a:hover,
 button:hover {
   color: var(--orange)
-}
-
-.github {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 9px 13px
-}
-
-.github svg:last-child {
-  color: var(--muted)
 }
 
 #loadout-scene {
@@ -753,31 +693,6 @@ h1 span {
     --gutter: 22px
   }
 
-  body>#root>header {
-    height: 60px;
-    padding: 0 clamp(9px, 3vw, 20px);
-    gap: 6px
-  }
-
-  nav {
-    gap: clamp(10px, 3vw, 18px)
-  }
-
-  nav a {
-    font-size: 11px
-  }
-
-  .github {
-    flex: 0 0 auto;
-    padding: 7px;
-    border: 0
-  }
-
-  .github span,
-  .github svg:last-child {
-    display: none
-  }
-
   #loadout-scene {
     min-height: 688px;
     height: calc(100svh - 60px);
@@ -1141,11 +1056,6 @@ h1 {
   .inspection-card .layer-copy p {
     line-height: 1.42
   }
-}
-
-body>#root>header {
-  position: sticky;
-  top: 0
 }
 
 .content-section {

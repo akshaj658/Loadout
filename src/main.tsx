@@ -26,6 +26,9 @@ class SceneBoundary extends Component<{ children: ReactNode; fallback: ReactNode
 const sections = ['loadout', 'projects', 'about'];
 function LandingNavigation({ entering }: { entering: boolean }) {
   const [active, setActive] = useState(location.hash.slice(1) || 'loadout');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const header = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (entering) return;
     const update = () => {
@@ -33,11 +36,51 @@ function LandingNavigation({ entering }: { entering: boolean }) {
       setActive(window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2 ? 'about' : current || 'loadout');
     }; window.addEventListener('scroll', update, { passive: true }); update(); return () => window.removeEventListener('scroll', update);
   }, [entering]);
-  return <header inert={entering} data-entering={entering}><a className="brand-link nav-brand" href="#loadout" aria-label="Akshaj, home">
-    <Wordmark sizes="(max-width: 760px) clamp(120px, 34vw, 164px), clamp(172px, 18vw, 236px)" />
-  </a>
-    <nav aria-label="Main navigation">{sections.map(id => <a key={id} href={'#' + id} aria-current={active === id ? 'location' : undefined}>{id[0].toUpperCase() + id.slice(1)}</a>)}</nav>
-    <a className="github" href={profile.github} aria-label="GitHub" target="_blank" rel="noreferrer"><Icon name="github" size={16} /><span>GitHub</span><Icon name="external" size={12} /></a></header>;
+  useEffect(() => {
+    if (!menuOpen) return;
+    const breakpoint = matchMedia('(max-width: 760px)');
+    const close = () => setMenuOpen(false);
+    function outside(event: PointerEvent) {
+      if (event.target instanceof Node && !header.current?.contains(event.target)) close();
+    }
+    document.addEventListener('pointerdown', outside, { passive: true });
+    breakpoint.addEventListener('change', close);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      breakpoint.removeEventListener('change', close);
+    };
+  }, [menuOpen]);
+  return <header className="site-header" ref={header} inert={entering} data-entering={entering}
+    onBlur={event => {
+      if (menuOpen && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+    }}
+    onKeyDown={event => {
+      if (!menuOpen || event.key !== 'Escape') return;
+      event.preventDefault();
+      setMenuOpen(false);
+      menuButton.current?.focus({ preventScroll: true });
+    }}>
+    <a className="brand-link nav-brand" href="#loadout" aria-label="Akshaj, home" onClick={() => setMenuOpen(false)}>
+      <Wordmark variant="navigation" sizes="(max-width: 760px) clamp(154px, 47vw, 178px), clamp(190px, 15vw, 220px)" />
+    </a>
+    <button ref={menuButton} className="header-menu-toggle" type="button" aria-controls="site-navigation"
+      aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>
+      <Icon name={menuOpen ? 'close' : 'menu'} size={16} />Menu
+    </button>
+    <nav id="site-navigation" className="site-navigation" data-open={menuOpen} aria-label="Main navigation">
+      {sections.map(id => <a key={id} href={'#' + id} aria-current={active === id ? 'location' : undefined}
+        onClick={event => {
+          if (menuOpen && event.detail === 0) menuButton.current?.focus({ preventScroll: true });
+          setMenuOpen(false);
+        }}>{id[0].toUpperCase() + id.slice(1)}</a>)}
+      <a className="menu-github" href={profile.github} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>
+        GitHub <Icon name="external" size={13} />
+      </a>
+    </nav>
+    <a className="header-github" href={profile.github} target="_blank" rel="noreferrer">
+      <Icon name="github" size={16} />GitHub <Icon name="external" size={12} />
+    </a>
+  </header>;
 }
 function LandingFooter({ entering }: { entering: boolean }) {
   return <footer className="site-footer" inert={entering}>
