@@ -1,3 +1,61 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#171715" /><meta name="description" content="Akshaj’s interactive developer portfolio. Inspect a floating energy core and explore full-stack applications and AI tools." /><link rel="icon" href="/assets/mark.png"><link rel="preload" href="/assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/smoke-front.webp" as="image"><title>Akshaj — Developer Loadout</title>  <script type="module" crossorigin src="/assets/index-BMOMhEDv.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-CkDDAqL5.css">
-</head><body><div id="root"></div><noscript>Akshaj is a CS student in Bengaluru building full-stack apps and AI tools. Explore Qravikon, SynchroRAG and Esports Manager on <a href="https://github.com/akshaj658">GitHub</a>.</noscript></body></html>
+<!doctype html>
+<html lang="en" data-entrance="loading">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#171715" />
+  <meta name="description" content="Akshaj’s interactive developer portfolio. Inspect a floating energy core and explore full-stack applications and AI tools." />
+  <link rel="icon" href="./assets/mark.png">
+  <link rel="preload" href="./assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/smoke-front.webp" as="image">
+  <title>Akshaj — Developer Loadout</title>
+  <style>
+    html[data-entrance="loading"], html[data-entrance="loading"] body {
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+    html[data-entrance="loading"] #root {
+      height: 100%;
+      overflow: clip;
+    }
+    #entrance-bootstrap {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(ellipse at 50% 48%, #462e23 0%, #1a1916 48%, #171815 90%);
+    }
+    #entrance-bootstrap i {
+      width: 8px;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #ffb965;
+      box-shadow: 0 0 14px 3px #ff80184d;
+    }
+    #entrance-bootstrap span {
+      position: absolute;
+      bottom: max(32px, 8svh);
+      color: #ded0c1;
+      font: 11px monospace;
+      letter-spacing: .09em;
+    }
+    #root:not(:empty) + #entrance-bootstrap, html[data-entrance="interactive"] #entrance-bootstrap {
+      display: none;
+    }
+  </style>
+  <script>
+    history.scrollRestoration = 'manual';
+  </script>
+  <noscript><style>#entrance-bootstrap { display: none } html[data-entrance="loading"] body { overflow: auto }</style></noscript>
+  <script type="module" crossorigin src="./assets/index-xAa1sphd.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BpJDr0ib.css">
+</head>
+<body>
+  <div id="root"></div>
+  <div id="entrance-bootstrap" role="status"><i aria-hidden="true"></i><span>Igniting core lattice…</span></div>
+  <noscript>Akshaj is a CS student in Bengaluru building full-stack apps and AI tools. Explore Qravikon, SynchroRAG and Esports Manager on <a href="https://github.com/akshaj658">GitHub</a>.</noscript>
+</body>
+</html>

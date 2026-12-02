@@ -1,23 +1,52 @@
-export const projects = [
+import { assetUrl } from './assets';
+
+export type Project = {
+  id: string;
+  core: string;
+  name: string;
+  kind: string;
+  form: string;
+  color: string;
+  rgb: [number, number, number];
+  summary: string;
+  contribution?: string;
+  stack: string[];
+  source?: string;
+  demo?: string;
+  screenshot?: { src: string; alt: string; caption?: string };
+  preview: string;
+  layers: { name: string; title: string; body: string }[];
+};
+
+export const projects: Project[] = [
   {
     id: 'qravikon',
+    preview: assetUrl('qravikon.webp'),
     core: 'prism',
     name: 'Qravikon',
     kind: 'Startup validation',
     form: 'Signal prism',
     color: '#b698ff',
     rgb: [0.65, 0.43, 1],
-    summary: 'An AI workspace for taking a startup idea through market research, pricing, and an MVP brief.',
-    stack: ['React', 'Express', 'Supabase', 'Gemini', 'Tavily'],
+    summary: 'An AI workspace that guides founders through eight validation stages, from clarifying an idea to producing a final report.',
+    contribution: 'I worked on the responsive web interface, routing, and frontend deployment.',
+    stack: ['React', 'Express', 'Supabase', 'OpenAI SDK', 'Tavily'],
     source: 'https://github.com/akshaj658/qravikon',
+    demo: 'https://qravikon.vercel.app/project/demo',
+    screenshot: {
+      src: assetUrl('qravikon-demo.webp'),
+      alt: 'Qravikon’s demo showing the Idea Clarification stage, workflow progress, and the project copilot.',
+      caption: 'SmartStock AI demo',
+    },
     layers: [
       { name: 'Brief', title: 'Start with the idea.', body: 'The founder describes an idea in a React workspace. Each project has its own validation stages and an ongoing copilot conversation.' },
-      { name: 'Research', title: 'Ground the analysis.', body: 'The Express API brings together Tavily web research and Gemini to draft a competitor scan, market sizing, and pricing assumptions.' },
+      { name: 'Research', title: 'Ground the analysis.', body: 'The Express API uses a configurable AI provider and optional Tavily research to generate findings for market sizing, competitor analysis, and other stages.' },
       { name: 'Review', title: 'Keep the founder in control.', body: 'Each stage can pause for approval before the next one runs. Supabase keeps the project and its conversation together between sessions.' }
     ]
   },
   {
     id: 'synchrorag',
+    preview: assetUrl('synchrorag.webp'),
     core: 'array',
     name: 'SynchroRAG',
     kind: 'Multimodal search',
@@ -34,6 +63,7 @@ export const projects = [
   },
   {
     id: 'esports-manager',
+    preview: assetUrl('esports-manager.webp'),
     core: 'telemetry',
     name: 'Esports Manager',
     kind: 'Team analytics',
@@ -41,6 +71,7 @@ export const projects = [
     color: '#f1ae76',
     rgb: [1, 0.56, 0.22],
     summary: 'A full-stack esports dashboard that brings team data into one visual interface.',
+    contribution: 'I focused on the backend and its connection to the React dashboard, using Supabase and PostgreSQL for team data.',
     stack: ['React', 'Vite', 'Supabase', 'PostgreSQL', 'Recharts'],
     layers: [
       { name: 'Store', title: 'Keep the data together.', body: 'Team data lives in PostgreSQL through Supabase. A shared data store gives the dashboard a consistent source to read from.' },

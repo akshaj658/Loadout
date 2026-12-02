@@ -18,7 +18,7 @@
 }
 
 .entrance-veil {
-    background: radial-gradient(ellipse at 50% 48%, #462e23f5 0%, #1a1916fa 48%, #171815fc 90%)
+    background: radial-gradient(ellipse at 50% 48%, #462e23 0%, #1a1916 48%, #171815 90%)
 }
 
 .entrance-smoke {
@@ -130,6 +130,12 @@
 
 .entrance-controls button span {
     margin-left: 6px
+}
+
+.entrance-controls .entrance-skip:hover,
+.entrance-controls .entrance-skip:focus-visible {
+    border-color: #e9ac7e;
+    color: #ffe2c6
 }
 
 .entrance-error-actions {

@@ -25,7 +25,7 @@ export function createGunMotion(){
         distanceFrom=output.distance;
         transition=0;
         if(next==='orbit'){
-          Object.assign(assembled.shot,captured.shot,{idle:0});
+          Object.assign(assembled.shot,captured.shot,{opening:0,idle:0});
           orbitAngles.setFromQuaternion(userRotation);
         }
         mode=next;

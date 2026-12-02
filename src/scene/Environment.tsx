@@ -2,14 +2,15 @@ import {useEffect,useMemo,useRef,type RefObject} from 'react';
 import {useFrame,useThree,useLoader} from '@react-three/fiber';
 import * as T from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {assetUrl} from '../assets';
 
 export const floorY=-1.66;
-export function SceneLighting({rig}:{rig:RefObject<{open:number;light:number}>}){
+export function SceneLighting({rig}:{rig:RefObject<{open:number;light:number;handoff:number}>}){
   const rim=useRef<T.DirectionalLight>(null!);
   const sweep=useRef<T.PointLight>(null!);
   useFrame(()=>{
-    const {open,light}=rig.current;
-    rim.current.intensity=4.0-open*2;
+    const {open,light,handoff}=rig.current;
+    rim.current.intensity=4.0-open*2+Math.sin(handoff*Math.PI)*1.55;
     sweep.current.position.x=-1.8+6.2*(1-open);
     sweep.current.intensity=light*23;
   });
@@ -67,7 +68,7 @@ export function clinkerLayout(compact:boolean){
 
 export function Terrain({compact,attempt=0}:{compact:boolean;attempt?:number}){
   const suffix=attempt>0?'?retry='+attempt:'';
-  const [map,height]=useLoader(T.TextureLoader,['/assets/basalt.webp'+suffix,'/assets/basalt-height.webp'+suffix]);
+  const [map,height]=useLoader(T.TextureLoader,[assetUrl('basalt.webp')+suffix,assetUrl('basalt-height.webp')+suffix]);
   useMemo(()=>{for(const tex of [map,height]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(24,17);tex.anisotropy=4;}map.colorSpace=T.SRGBColorSpace;},[map,height]);
   const {geometry,stones}=useMemo(()=>{
     const [columns,rows]=gridResolution(compact);

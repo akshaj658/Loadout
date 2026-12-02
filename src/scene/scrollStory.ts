@@ -5,12 +5,12 @@ export type Assembly = typeof assemblyKeys[number];
 export const seated = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 };
 export type AssemblyPose = typeof seated;
 const poseFields = ['x', 'y', 'z', 'pitch', 'yaw', 'roll'] as const;
-const shotFields = ['pitch', 'yaw', 'roll', 'framing', 'idle', 'exit'] as const;
+const shotFields = ['pitch', 'yaw', 'roll', 'framing', 'opening', 'idle', 'exit'] as const;
 type Shot = Record<typeof shotFields[number], number>;
 
 export function createScrollPose() {
   return {
-    shot: { pitch: .23, yaw: -.67, roll: .34, framing: 0, idle: 1, exit: 0 } as Shot,
+    shot: { pitch: .23, yaw: -.67, roll: .34, framing: 0, opening: 1, idle: 1, exit: 0 } as Shot,
     crown: { ...seated }, cradle: { ...seated },
     forebody: { ...seated }, stock: { ...seated }, core: { ...seated },
   };
@@ -49,14 +49,14 @@ export const storyBeats = [
 
 type Cue<T> = { from: number; to: number; pose: Partial<T>; ease?: string };
 const shot: Cue<Shot>[] = [
-  { from: .035, to: .17, pose: { yaw: -.32, roll: .47, pitch: .09, framing: .16, idle: .24 }, ease: 'sine.in' },
-  { from: .17, to: .27, pose: { yaw: -.055, roll: .06, pitch: -.045, framing: .34, idle: 0 }, ease: 'sine.out' },
+  { from: .035, to: .17, pose: { yaw: -.32, roll: .47, pitch: .09, framing: .16, opening: .25, idle: .24 }, ease: 'sine.in' },
+  { from: .17, to: .27, pose: { yaw: -.055, roll: .06, pitch: -.045, framing: .34, opening: 0, idle: 0 }, ease: 'sine.out' },
   { from: .28, to: .45, pose: { yaw: .23, roll: -.115, pitch: .14, framing: .55 } },
   { from: .64, to: .81, pose: { yaw: .58, roll: .34, pitch: .26, framing: .18 } },
   // Settle into a deliberate final three-quarter pose once reassembly completes.
-  { from: .81, to: .90, pose: { yaw: .46, roll: .22, pitch: .21, framing: .10, idle: 0 }, ease: 'power2.out' },
+  { from: .81, to: .91, pose: { yaw: .43, roll: .24, pitch: .19, framing: .10, idle: 0 }, ease: 'power2.out' },
   // Compose the assembled weapon for the upcoming handoff while keeping the hero focal.
-  { from: .87, to: 1, pose: { exit: 1 }, ease: 'sine.inOut' },
+  { from: .91, to: 1, pose: { exit: 1 }, ease: 'sine.inOut' },
 ];
 const assemblies: Record<Assembly, Cue<AssemblyPose>[]> = {
   crown: [

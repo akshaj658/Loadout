@@ -1,3 +1,4 @@
+import { setCursorHit } from '../cursorHit';
 import type {EntrancePose} from '../Entrance';
 import {findPart} from './parts';
 import {createClearanceSolver} from './clearance';
@@ -129,13 +130,15 @@ function World({attempt,orbiting,gunView,entering,entrancePose,selectedPart,hove
     const {pose,userRotation,distance,idleTime,idleWeight,focus,chamber:inspect}=visual;
     rig.current.inspect=inspect;
     manual.current.quaternion.copy(userRotation);
-    storyGroup.current.rotation.set(pose.shot.pitch,pose.shot.yaw,pose.shot.roll,'YXZ');
 
     const storyExit=mode==='story'?pose.shot.exit:0;
     const handoff=mode==='story'&&!paused?rig.current.handoff:0;
     const framing=pose.shot.framing;
+    const opening=pose.shot.opening*(1-pullback);
+    const desktopOpening=compact?0:opening;
+    storyGroup.current.rotation.set(pose.shot.pitch,pose.shot.yaw+desktopOpening*.10-handoff*.13,pose.shot.roll-desktopOpening*.11+handoff*.075,'YXZ');
     camera.position.set(0,1.46-pullback*.66+framing*.14,10.55-pullback*5.0-framing*.46-focus+distance+storyExit*.45+handoff*.85);
-    camAim.set(restX*(framing*.16+pullback*.45+focus*.21)*(1-handoff*.35),.03+framing*.12+pullback*.11+handoff*(compact?.42:.56),0);
+    camAim.set(restX*(framing*.16+pullback*.45+focus*.21)*(1-handoff*.35),.03+framing*.12+pullback*.11+handoff*(compact?1.7:2.1)+desktopOpening*1.12,0);
     const partTurn=orbiting?0:part?.side===-1?Math.PI:part?.assembly==='Muzzle trim'?-.75:0;
     const blend=paused?1:1-Math.exp(-Math.min(dt,.08)*12);
     sideView.current.rotation.y=T.MathUtils.lerp(sideView.current.rotation.y,partTurn,blend);
@@ -144,9 +147,10 @@ function World({attempt,orbiting,gunView,entering,entrancePose,selectedPart,hove
     figure.emissiveSweep.value=paused?-10:assembly>.01?(1-assembly)*6-3:
       pose.core.z>.03?pose.core.z*4.0-2.5:sweepClock<1.9?sweepClock*3.7-3.6:-10;
     idleGroup.current.rotation.set(Math.sin(idleTime*.52)*.027*idleWeight,Math.sin(idleTime*.38)*.080*idleWeight,Math.sin(idleTime*.45)*.033*idleWeight);
-    const exitScale=(1-storyExit*(compact?.10:.12))*(1-handoff*.16);
-    frame.current.position.set(restX+(compact?0:worldWidth*(inspect*.012+framing*.042-storyExit*.012)),compact?.17:.10,0);
-    frame.current.scale.setScalar(modelSize*(1+inspect*(compact?.04:.08))*exitScale);
+    const openingScale=1+opening*(compact?.19:.25);
+    const exitScale=(1-storyExit*(compact?.10:.12))*(1-handoff*.22);
+    frame.current.position.set(restX+(compact?0:worldWidth*(inspect*.012+framing*.042-storyExit*.012+desktopOpening*.032)),compact?.17:.10,0);
+    frame.current.scale.setScalar(modelSize*openingScale*(1+inspect*(compact?.04:.08))*exitScale);
     const ease=paused?1:1-Math.exp(-Math.min(dt,.12)*10);
     const response=mode==='story'&&!paused?pose.shot.idle:0;
     parallax.current.rotation.y=T.MathUtils.lerp(parallax.current.rotation.y,pointer.current.x*.053*response,ease);
@@ -180,7 +184,7 @@ function World({attempt,orbiting,gunView,entering,entrancePose,selectedPart,hove
     targeting.offset.lerp(targeting.center,ease);
     camAim.addScaledVector(targeting.offset,focus);
     camera.lookAt(camAim);camera.updateMatrixWorld();
-    solve(lift.current,camera as T.PerspectiveCamera,float.current.position.y);
+    solve(lift.current,camera as T.PerspectiveCamera,float.current.position.y,opening);
     anchor.current.getWorldPosition(projected).project(camera);
     coreNdc.current.set(projected.x,projected.y);
     if(pin.current){
@@ -213,7 +217,12 @@ export default function HeroScene({attempt=0,orbiting,entering,entrancePose,sele
   const gunView=useRef(defaultGunView());
   const redrawGun=useCallback(()=>redraw.current(),[]);
   const resetGun=useCallback(()=>{gunView.current=defaultGunView();redrawGun();},[redrawGun]);
-  useLayoutEffect(()=>{redraw.current();},[entering]);
+  useLayoutEffect(()=>{
+    redraw.current();
+    if (entering) return;
+    const frame = requestAnimationFrame(() => ScrollTrigger.refresh());
+    return () => cancelAnimationFrame(frame);
+  },[entering]);
   const rig=useRef<Signal>({open:paused?0:1,inspect:0,light:0,handoff:0,story:createScrollPose()});
   const [ready,setReady]=useState(false),[failed,setFailed]=useState(false),[visible,setVisible]=useState(true);
   const loaded=useCallback(()=>{setReady(true);onReady();},[onReady]);
@@ -231,46 +240,48 @@ export default function HeroScene({attempt=0,orbiting,entering,entrancePose,sele
     rig.current.handoff=0;
     const journey=document.getElementById('loadout');
     const scene=stage.current?.closest('section') as HTMLElement|null;
-    const projectsEl=document.getElementById('projects');
-    if(failed||paused||!journey||!scene){
+    const projects=document.getElementById('projects');
+    if(failed||paused||!journey||!scene||!projects){
       scene?.style.setProperty('--exit-progress','0');
-      projectsEl?.style.setProperty('--projects-enter','1');
       redraw.current();
       return;
     }
     const caption=scene.querySelector<HTMLElement>('.artifact-caption .micro');
     const header=document.querySelector('body > #root > header');
+    const heading=projects.querySelector('.loadout-heading');
+    const cards=projects.querySelectorAll('[data-handoff-card]');
+    const summary=projects.querySelector('.equipped-project');
+    const handoff={progress:0,light:0};
+    const handoffLength=compact?.36:.29;
     function updateCaption(progress:number){
       stage.current?.toggleAttribute('data-transforming',progress>.34&&progress<.84);
       const beat=descendingBeats.find(beat=>progress>=beat.at);
       if(caption&&beat&&caption.textContent!==beat.name)caption.textContent=beat.name;
     }
-    function updateHandoff(progress:number){
-      const clamped=Math.max(0,Math.min(1,progress));
-      rig.current.handoff=clamped;
-      scene?.style.setProperty('--exit-progress',clamped.toFixed(4));
-      const enter=Math.min(1,clamped/.85);
-      projectsEl?.style.setProperty('--projects-enter',enter.toFixed(4));
+    function draw(time:number){
+      updateCaption(Math.min(1,time));
+      rig.current.handoff=handoff.progress;
+      scene?.style.setProperty('--exit-progress',handoff.progress.toFixed(4));
+      scene?.style.setProperty('--handoff-light',handoff.light.toFixed(4));
       redraw.current();
     }
     const ctx=gsap.context(()=>{
       const sequence=gsap.timeline({
-        onUpdate:()=>updateCaption(sequence.progress()),
+        onUpdate:()=>draw(sequence.time()),
         scrollTrigger:{
           id:'cinder-story',trigger:journey,start:()=>'top '+(header?.clientHeight??0)+'px',
-          end:()=>'+='+Math.max(1,journey.offsetHeight-scene.offsetHeight),scrub:true,refreshPriority:1,
-          onRefresh:self=>updateCaption(self.progress),
+          end:()=>'+='+Math.max(1,(journey.offsetHeight-scene.offsetHeight)*(1+handoffLength)),scrub:true,
+          onRefresh:()=>draw(sequence.time()),
         },
       });
       buildScrollStory(sequence,target);
-      ScrollTrigger.create({
-        id:'cinder-exit',trigger:journey,
-        start:()=>ScrollTrigger.getById('cinder-story')?.end??0,
-        end:()=>'+='+Math.max(120,Math.round(scene.offsetHeight*.52)),
-        scrub:true,refreshPriority:0,
-        onUpdate:self=>updateHandoff(self.progress),
-        onRefresh:self=>updateHandoff(self.progress),
-      });
+      sequence.addLabel('Project handoff',1)
+        .to(handoff,{progress:1,duration:handoffLength,ease:'none'},1)
+        .to(handoff,{light:1,duration:handoffLength*.34,ease:'sine.inOut'},1-handoffLength*.10)
+        .to(handoff,{light:0,duration:handoffLength*.66,ease:'sine.out'},1+handoffLength*.26);
+      if(heading)sequence.fromTo(heading,{opacity:.08,y:18},{opacity:1,y:0,duration:handoffLength*.44,ease:'sine.out'},1-handoffLength*.05);
+      if(cards.length)sequence.fromTo(cards,{opacity:.12,y:20},{opacity:1,y:0,duration:handoffLength*.44,stagger:handoffLength*.085,ease:'sine.out'},1+handoffLength*.24);
+      if(summary)sequence.fromTo(summary,{opacity:.42,y:10},{opacity:1,y:0,duration:handoffLength*.34,ease:'sine.out'},1+handoffLength*.64);
     },journey);
     ScrollTrigger.refresh();
     const refresh=requestAnimationFrame(()=>ScrollTrigger.refresh());
@@ -284,7 +295,7 @@ export default function HeroScene({attempt=0,orbiting,entering,entrancePose,sele
       ro.disconnect();cancelAnimationFrame(resizeRaf);cancelAnimationFrame(refresh);
       ctx.revert();copyScrollPose(target,rest);rig.current.handoff=0;
       scene.style.setProperty('--exit-progress','0');
-      projectsEl?.style.setProperty('--projects-enter','1');
+      scene.style.removeProperty('--handoff-light');
       updateCaption(0);
     };
   },[failed,paused,compact]);
@@ -292,12 +303,23 @@ export default function HeroScene({attempt=0,orbiting,entering,entrancePose,sele
   function hoverAt(x:number,y:number){
     if(!stage.current)return;
     const bounds=stage.current.getBoundingClientRect();
-    setHoverPart(picker.current(x,y,false));
+    const hit = picker.current(x, y, false);
+    setHoverPart(hit);
+    setCursorHit(stage.current, !!hit);
     if(tip.current){
       tip.current.style.left=Math.max(0,Math.min(bounds.width-160,x-bounds.left+15))+'px';
       tip.current.style.top=Math.max(0,y-bounds.top-30)+'px';
     }
   }
+  const clearHover = useCallback(() => {
+    setHoverPart(null);
+    setCursorHit(stage.current, false);
+  }, []);
+  useLayoutEffect(clearHover, [clearHover, orbiting, inspecting, partInspecting, hidden, failed]);
+  useEffect(() => {
+    window.addEventListener('scroll', clearHover, { passive: true });
+    return () => window.removeEventListener('scroll', clearHover);
+  }, [clearHover]);
   function onSelect(x:number,y:number,touch:boolean){
     const id=picker.current(x,y,touch);
     if(id)onPartSelect(id);
@@ -312,7 +334,10 @@ export default function HeroScene({attempt=0,orbiting,entering,entrancePose,sele
       if(orbiting||failed||inspecting)return;
       const bounds=event.currentTarget.getBoundingClientRect();
       const p=press.current;
-      if(p?.id===event.pointerId&&Math.hypot(event.clientX-p.x,event.clientY-p.y)>7)p.moved=true;
+      if(p?.id===event.pointerId&&!p.moved&&Math.hypot(event.clientX-p.x,event.clientY-p.y)>7){
+        p.moved=true;
+        clearHover();
+      }
       if(event.pointerType==='touch')return;
       pointer.current.x=T.MathUtils.clamp(2*(event.clientX-bounds.left)/bounds.width-1,-1,1);
       pointer.current.y=T.MathUtils.clamp(2*(event.clientY-bounds.top)/bounds.height-1,-1,1);
@@ -320,7 +345,7 @@ export default function HeroScene({attempt=0,orbiting,entering,entrancePose,sele
     }}
     onPointerLeave={()=>{
       if(!orbiting)press.current=null;
-      setHoverPart(null);pointer.current.x=0;pointer.current.y=0;
+      clearHover();pointer.current.x=0;pointer.current.y=0;
     }}
     onPointerUp={event=>{
       const p=press.current;press.current=null;
@@ -328,14 +353,15 @@ export default function HeroScene({attempt=0,orbiting,entering,entrancePose,sele
       if(p.core){pin.current?.focus({preventScroll:true});onInspect();}
       else onSelect(event.clientX,event.clientY,event.pointerType==='touch');
     }}
-    onPointerCancel={()=>{press.current=null;}}>
+    onPointerCancel={()=>{press.current=null;clearHover();}}>
     {failed?fallback:<RenderBoundary fallback={fallback} onFailure={lost}><Canvas frameloop={visible&&!hidden?(paused?'demand':'always'):'never'} camera={{fov:32,near:.1,far:72}} dpr={[.8,compact?1.15:1.5]} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}}>
       <World attempt={attempt} orbiting={orbiting} gunView={gunView} entering={entering} entrancePose={entrancePose} picker={picker} selectedPart={selectedPart} hoverPart={hoverPart} pointer={pointer} rig={rig} pin={pin} paused={paused} inspecting={inspecting} partInspecting={partInspecting} onReady={loaded} onLost={lost} redraw={redraw}/>
     </Canvas></RenderBoundary>}
+    {!ready&&!failed&&!entering&&fallback}
     {!failed&&<button ref={pin} className="core-pin" aria-label="Inspect energy core" tabIndex={inspecting?-1:0} hidden={orbiting||inspecting||partInspecting||!ready}
       onClick={e=>{if(e.detail===0)onInspect();}}><span className="pin-line"/><span className="pin-tag">Energy core <b>+</b></span></button>}
     {orbiting&&!failed&&<GunGestureSurface view={gunView} onChange={redrawGun} onReset={resetGun}
-      onHover={hoverAt} onLeave={()=>setHoverPart(null)}
+      onHover={hoverAt} onLeave={clearHover}
       onSelect={onSelect}/>}
     <span ref={tip} className="part-tip" hidden={!hoverPart||inspecting} aria-hidden="true">{findPart(hoverPart??'')?.label}</span>
     {!ready&&!failed&&!entering&&<span className="loading" role="status">Preparing collectible…</span>}
