@@ -196,8 +196,16 @@ function LandingPage() {
       if (parts) returnFromParts();
       else exitGun();
     }
+    // Wheel input on the gun stays with the inspector. Page navigation
+    // outside the gesture surface gives the camera back to the story.
+    const start=window.scrollY;
+    const leaveOnScroll=()=>{if(Math.abs(window.scrollY-start)>24)exitGun();};
+    window.addEventListener('scroll',leaveOnScroll,{passive:true});
     window.addEventListener('keydown', onEscape);
-    return () => window.removeEventListener('keydown', onEscape);
+    return () => {
+      window.removeEventListener('scroll',leaveOnScroll);
+      window.removeEventListener('keydown', onEscape);
+    };
 }, [orbiting, parts, exitGun, returnFromParts]);
 function openGun(button: HTMLButtonElement) {
   gunOpener.current = button;

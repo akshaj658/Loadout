@@ -5,11 +5,13 @@
   background: radial-gradient(ellipse at 55% 9%, #30261d, transparent 63%), #171816;
   --loadout-edge: #766e5c70;
 }
-.loadout-journey[data-cinematic=true] + .project-loadout {
+.loadout-journey[data-cinematic=true] + .project-anchor .project-loadout {
   border-top: 0;
-  background: linear-gradient(180deg, transparent, #181916 140px);
+  background: linear-gradient(180deg, #28221c, #181916 140px);
+  min-height: var(--stage-height);
+  align-content: center;
 }
-.loadout-journey[data-cinematic=true] + .project-loadout::before {
+.loadout-journey[data-cinematic=true] + .project-anchor .project-loadout::before {
   content: '';
   position: absolute;
   inset: 0 0 auto;

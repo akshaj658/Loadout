@@ -177,3 +177,44 @@ test('touch scroll, rotation and pinch keep controls usable',async({browser,brow
  await page.getByRole('button',{name:'Reset view',exact:true}).tap();await page.getByRole('button',{name:'Exit inspection',exact:true}).tap();
  await expect(page.getByRole('button',{name:'Inspect gun',exact:true})).toBeVisible();await context.close();
 });
+
+test('Into the Core stays pinned and reversible through the project reveal',async({page})=>{
+  const errors:string[]=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
+  await page.setViewportSize({width:1024,height:768});
+  await enter(page,false);
+  const stage=page.locator('#loadout-scene');
+  await expect(stage.locator('.scene')).toHaveAttribute('data-mode','live');
+  const caption=stage.locator('.artifact-caption .micro');
+  const deck=page.locator('.project-loadout');
+  const header=await page.locator('.site-header').evaluate(el=>el.getBoundingClientRect().height);
+  const length=await page.locator('#projects').evaluate(el=>el.getBoundingClientRect().top+scrollY)-header;
+  const seek=(fraction:number)=>page.evaluate(top=>scrollTo({top,behavior:'instant'}),Math.round(fraction*length));
+  const beats=[
+    [.1,'Equipped collectible'],[.3,'Chamber alignment'],[.5,'Containment release'],
+    [.7,'Event horizon'],[.9,'Project loadout'],
+  ] as const;
+  for(const reverse of [false,true]){
+    for(const [fraction,name] of reverse?[...beats].reverse():beats){
+      await seek(fraction);
+      await expect(caption).toHaveText(name);
+      await expect(stage).toHaveJSProperty('inert',fraction>=.2);
+      expect((await stage.boundingBox())!.y).toBeCloseTo(header,0);
+      if(fraction===.9)await expect(deck).toHaveCSS('clip-path',/^circle/);
+    }
+    if(!reverse){
+      await seek(1);
+      await expect(deck).toHaveCSS('clip-path','none');
+      await expect(page.locator('.core-preview').first()).toHaveAttribute('data-live','true');
+    }
+  }
+  await seek(1);
+  await seek(.55);
+  await seek(0);
+  await expect(stage.locator('.identity')).toHaveCSS('opacity','1');
+  await page.getByRole('button',{name:'Inspect energy core'}).press('Enter');
+  await expect(page.locator('.core-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
+});

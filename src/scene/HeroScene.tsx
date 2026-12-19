@@ -10,6 +10,7 @@ import gsap from 'gsap';
 import {ScrollTrigger} from 'gsap/ScrollTrigger';
 import {buildCollectible,disposeModel} from './model';
 import {SceneLighting,Terrain,ContactShadow} from './Environment';
+import {Reactor} from './Reactor';
 import {EmberField} from './EmberField';
 import GunGestureSurface,{defaultGunView,type GunView} from './GunGestureSurface';
 import {buildScrollStory,copyScrollPose,createScrollPose,storyBeats,type ScrollPose} from './scrollStory';
@@ -24,48 +25,20 @@ export class RenderBoundary extends Component<{children:ReactNode;fallback:React
   render(){return this.state.failed?this.props.fallback:this.props.children;}
 }
 type PointerLook={x:number;y:number};
-type Signal={open:number;inspect:number;light:number;handoff:number;story:ScrollPose};
+type Signal={open:number;inspect:number;light:number;handoff:number;aperture:number;story:ScrollPose};
 
 type SceneProps={transitioning:boolean;attempt?:number;orbiting:boolean;entering:boolean;entrancePose:RefObject<EntrancePose>;selectedPart:string|null;onPartSelect:(id:string)=>void;paused:boolean;inspecting:boolean;partInspecting?:boolean;reset:number;onInspect:()=>void;onReady:()=>void;onUnavailable:()=>void;hidden:boolean};
-const vertex='varying vec3 v; varying vec3 facet;void main(){v=position; facet=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
-const fragment=`varying vec3 v; varying vec3 facet;uniform float phase;uniform float radiance;
-float hash(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
-float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
-mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+1.),f.x),f.y),f.z);}
-void main(){
- vec3 p=normalize(v);float rock=noise(p*3.4+phase*.35)+.38*noise(p*9.)+.14*noise(p*22.);
- float veins=exp(-abs(rock-.73)*27.);
- float heat=pow(max(0.,dot(p,normalize(vec3(-.22,.28,.9)))),3.);
- float glassLight=.30+.70*max(.08,dot(normalize(facet),normalize(vec3(-.42,.7,.75))));
- vec3 col=mix(vec3(.23,.033,.017),vec3(1.,.42,.04),clamp(rock*.82+heat*.21,0.,1.))*glassLight;
- col+=vec3(.85,.53,.16)*veins+vec3(.73,.43,.12)*heat*heat;
- gl_FragColor=vec4(col*radiance,1.);
-}`;
-function FloatingCore({paused,rig}:{paused:boolean;rig:RefObject<Signal>}){
-  const surface=useRef<T.ShaderMaterial>(null!);
-  const rotating=useRef<T.Group>(null!),lamp=useRef<T.PointLight>(null!),uniforms=useMemo(()=>({phase:{value:0},radiance:{value:1}}),[]);
-  useFrame((_,dt)=>{
-    if(!paused){rotating.current.rotation.y+=Math.min(dt,.07)*.36;surface.current.uniforms.phase.value+=Math.min(dt,.07)*.27;}
-    const pulse=paused?0:Math.sin(surface.current.uniforms.phase.value*6.7);
-    surface.current.uniforms.radiance.value=1+pulse*.09+rig.current.inspect*.2+(!paused?Math.sin(rig.current.inspect*Math.PI)*.36:0);
-    lamp.current.intensity=3.15+pulse*.45+rig.current.inspect*1.2;
-  });
-  return <group position={[.08,.12,0]}>
-    <group ref={rotating} name="Suspended crystal"><mesh scale={[.90,1.37,.91]}><icosahedronGeometry args={[.252,0]}/><shaderMaterial ref={surface} vertexShader={vertex} fragmentShader={fragment} uniforms={uniforms}/></mesh>
-    <mesh rotation={[.45,.4,.5]}><torusGeometry args={[.34,.008,6,48,4.5]}/><meshBasicMaterial color="#ffd382"/></mesh></group>
-    <pointLight ref={lamp} color="#ff831e" intensity={2.2} distance={2.1} decay={2}/>
-    <sprite scale={[1.18,1.18,1]} position={[0,0,.32]}><shaderMaterial transparent depthWrite={false} blending={T.AdditiveBlending}
-      vertexShader={'varying vec2 st;void main(){st=uv;vec4 mv=modelViewMatrix*vec4(0.,0.,0.,1.);mv.xy+=position.xy*vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));gl_Position=projectionMatrix*mv;}'}
-      fragmentShader={'varying vec2 st;void main(){float d=length(st-.5);gl_FragColor=vec4(1.,.32,.035,.50*exp(-13.*d)*(1.-smoothstep(.32,.5,d)));}'}/></sprite>
-  </group>;
-}
 type Pick=(x:number,y:number,touch:boolean)=>string|null;
 type WorldProps={attempt:number;orbiting:boolean;gunView:RefObject<GunView>;entering:boolean;entrancePose:RefObject<EntrancePose>;selectedPart:string|null;hoverPart:string|null;picker:RefObject<Pick>;paused:boolean;inspecting:boolean;partInspecting:boolean;pointer:RefObject<PointerLook>;pin:RefObject<HTMLButtonElement|null>;rig:RefObject<Signal>;onReady:()=>void;onLost:()=>void;redraw:RefObject<()=>void>};
 function World({attempt,orbiting,gunView,entering,entrancePose,selectedPart,hoverPart,picker,paused,inspecting,partInspecting,pointer,pin,rig,onReady,onLost,redraw}:WorldProps){
-  const {size,camera,gl,invalidate}=useThree(),compact=window.matchMedia('(max-width:760px)').matches;
+  const {size,camera,gl,invalidate,setDpr}=useThree(),compact=window.matchMedia('(max-width:760px)').matches;
   useLayoutEffect(()=>{redraw.current=invalidate;return ()=>{redraw.current=()=>{};};},[invalidate,redraw]);
-  const scale=size.width/size.height;
+  const mobileFrame=compact&&!paused&&!orbiting&&!inspecting&&!partInspecting;
+  const scale=size.width/size.height/(mobileFrame?.63:1);
+  const quality=useRef({samples:0,elapsed:0});
+  const environment=useRef<T.Group>(null!);
+  const approach=useMemo(()=>new T.Vector3(),[]);
+  const orientation=useMemo(()=>new T.Quaternion(),[]);
   const worldHeight=2*Math.tan(T.MathUtils.degToRad(16))*10.65,worldWidth=worldHeight*scale;
   const modelSize=Math.min(worldWidth*(compact?.150:.087),compact?1.18:1.68);
   const restX=compact?0:worldWidth*.164;
@@ -114,6 +87,17 @@ function World({attempt,orbiting,gunView,entering,entrancePose,selectedPart,hove
   useEffect(()=>{const canvas=gl.domElement;const lose=(e:Event)=>{e.preventDefault();onLost();};canvas.addEventListener('webglcontextlost',lose);return ()=>canvas.removeEventListener('webglcontextlost',lose);},[gl,onLost]);
   useFrame((_,dt)=>{
     const {story}=rig.current;
+    const q=quality.current;
+    if(!entering&&!paused&&dt<.15){
+      q.elapsed+=dt;
+      if(++q.samples===90){
+        const cap=Math.min(devicePixelRatio,compact?1.15:1.5);
+        const ratio=gl.getPixelRatio();
+        if(q.elapsed>2.12&&ratio>.81)setDpr(Math.max(.8,ratio-.2));
+        else if(q.elapsed<1.51&&ratio<cap)setDpr(Math.min(cap,ratio+.1));
+        q.elapsed=q.samples=0;
+      }
+    }
     const {assembly,pullback}=paused?{assembly:0,pullback:0}:entrancePose.current;
     const settle=Math.sin(assembly*13)*assembly*(1-assembly);
     rig.current.open=assembly;
@@ -121,6 +105,7 @@ function World({attempt,orbiting,gunView,entering,entrancePose,selectedPart,hove
     lift.current.visible=!entering||pullback<.999||warmFrames.current<2;
     entranceGroup.current.rotation.set(-assembly*.19,assembly*.79+settle*.07,-assembly*.30+settle*.08);
     const lens=camera as T.PerspectiveCamera;
+    if(!mobileFrame&&lens.view?.enabled)lens.clearViewOffset();
     const fieldOfView=32+pullback*8;
     if(lens.fov!==fieldOfView){lens.fov=fieldOfView;lens.updateProjectionMatrix();}
     const inspectingPart=inspecting||partInspecting;
@@ -132,14 +117,18 @@ function World({attempt,orbiting,gunView,entering,entrancePose,selectedPart,hove
     rig.current.inspect=inspect;
     manual.current.quaternion.copy(userRotation);
 
-    const storyExit=mode==='story'?pose.shot.exit:0;
-    const handoff=mode==='story'&&!paused?rig.current.handoff:0;
-    const framing=pose.shot.framing;
+    const progress=mode==='story'&&!paused?pose.shot.progress:0;
+    rig.current.handoff=progress;
+    environment.current.visible=progress<.62;
+    if(figure.body.visible!==environment.current.visible){
+      for(const assembly of figure.assemblies)assembly.visible=environment.current.visible;
+    }
+    const framing=mode==='story'?pose.shot.framing:0;
     const opening=pose.shot.opening*(1-pullback);
     const desktopOpening=compact?0:opening;
-    storyGroup.current.rotation.set(pose.shot.pitch,pose.shot.yaw+desktopOpening*.10-handoff*.13,pose.shot.roll-desktopOpening*.11+handoff*.075,'YXZ');
-    camera.position.set(0,1.46-pullback*.66+framing*.14,10.55-pullback*5.0-framing*.46-focus+distance+storyExit*.45+handoff*.85);
-    camAim.set(restX*(framing*.16+pullback*.45+focus*.21)*(1-handoff*.35),.03+framing*.12+pullback*.11+handoff*(compact?1.7:2.1)+desktopOpening*1.12,0);
+    storyGroup.current.rotation.set(pose.shot.pitch,pose.shot.yaw+desktopOpening*.10,pose.shot.roll-desktopOpening*.11,'YXZ');
+    camera.position.set(0,1.46-pullback*.66+framing*.14,10.55-pullback*5.0-framing*.46-focus+distance);
+    camAim.set(restX*(framing*.16+pullback*.45+focus*.21),.03+framing*.12+pullback*.11+desktopOpening*1.12,0);
     const partTurn=orbiting?0:part?.side===-1?Math.PI:part?.assembly==='Muzzle trim'?-.75:0;
     const blend=paused?1:1-Math.exp(-Math.min(dt,.08)*12);
     sideView.current.rotation.y=T.MathUtils.lerp(sideView.current.rotation.y,partTurn,blend);
@@ -149,9 +138,8 @@ function World({attempt,orbiting,gunView,entering,entrancePose,selectedPart,hove
       pose.core.z>.03?pose.core.z*4.0-2.5:sweepClock<1.9?sweepClock*3.7-3.6:-10;
     idleGroup.current.rotation.set(Math.sin(idleTime*.52)*.027*idleWeight,Math.sin(idleTime*.38)*.080*idleWeight,Math.sin(idleTime*.45)*.033*idleWeight);
     const openingScale=1+opening*(compact?.19:.25);
-    const exitScale=(1-storyExit*(compact?.10:.12))*(1-handoff*.22);
-    frame.current.position.set(restX+(compact?0:worldWidth*(inspect*.012+framing*.042-storyExit*.012+desktopOpening*.032)),compact?.17:.10,0);
-    frame.current.scale.setScalar(modelSize*openingScale*(1+inspect*(compact?.04:.08))*exitScale);
+    frame.current.position.set(restX+(compact?0:worldWidth*(inspect*.012+framing*.042+desktopOpening*.032)),compact?.17:.10,0);
+    frame.current.scale.setScalar(modelSize*openingScale*(1+inspect*(compact?.04:.08)));
     const ease=paused?1:1-Math.exp(-Math.min(dt,.12)*10);
     const response=mode==='story'&&!paused?pose.shot.idle:0;
     parallax.current.rotation.y=T.MathUtils.lerp(parallax.current.rotation.y,pointer.current.x*.053*response,ease);
@@ -185,17 +173,36 @@ function World({attempt,orbiting,gunView,entering,entrancePose,selectedPart,hove
     targeting.offset.lerp(targeting.center,ease);
     camAim.addScaledVector(targeting.offset,focus);
     camera.lookAt(camAim);camera.updateMatrixWorld();
-    solve(lift.current,camera as T.PerspectiveCamera,float.current.position.y,opening);
+    if(framing<1)solve(lift.current,lens,float.current.position.y,opening);
+    if(framing>0){
+      // Work in chamber diameters after the clearance solver releases the full gun.
+      anchor.current.getWorldPosition(projected);
+      const fit=Math.min(1,scale);
+      const dive=T.MathUtils.smoothstep(progress,.38,.69);
+      const approachZ=(3.06-1.20*T.MathUtils.smoothstep(progress,.17,.42))/fit;
+      const z=T.MathUtils.lerp(approachZ,-.24,dive)-14*T.MathUtils.smoothstep(progress,.665,.98);
+      approach.copy(projected);
+      approach.z+=modelSize*z;
+      lens.position.lerp(approach,framing);
+      lens.quaternion.slerp(orientation,framing);
+      lens.updateMatrixWorld();
+    }
+    // Preserve the original bottom 63% mobile composition with an off-axis
+    // projection, so the canvas never resizes during the dolly.
+    if(mobileFrame){
+      const offset=.37*(1-framing);
+      lens.setViewOffset(size.width,size.height*(1-offset),0,-size.height*offset,size.width,size.height);
+    }
     anchor.current.getWorldPosition(projected).project(camera);
     coreNdc.current.set(projected.x,projected.y);
-    if(pin.current){
+    if(pin.current&&progress<.21){
       const x=(projected.x*.5+.5)*size.width,y=(.5-projected.y*.5)*size.height;
       pin.current.style.setProperty('--pin-x',x.toFixed(2)+'px');pin.current.style.setProperty('--pin-y',y.toFixed(2)+'px');
     }
     if(warmFrames.current===0){warmFrames.current++;invalidate();}
     else if(warmFrames.current===1){warmFrames.current++;onReady();}
   });
-  return <><SceneLighting rig={rig}/><Terrain compact={compact} attempt={attempt}/><ContactShadow x={restX} width={modelSize*6.9}/><EmberField paused={paused} compact={compact} coreNdc={coreNdc}/>
+  return <><SceneLighting rig={rig}/><group ref={environment}><Terrain compact={compact} attempt={attempt}/><ContactShadow x={restX} width={modelSize*6.9}/><EmberField paused={paused} compact={compact} coreNdc={coreNdc} rig={rig}/></group>
     <group ref={lift} name="Ground clearance"><group ref={float}><group ref={frame}><group ref={entranceGroup} name="Entrance assembly"><group ref={manual} name="Direct inspection"><group ref={storyGroup} name="Scroll choreography"><group ref={idleGroup} name="Idle drift"><group ref={parallax}><group name="Cinder-01"><group ref={sideView} name="Detail orientation"><group position={pivot}>
       <primitive object={figure.body}/>
       <group ref={stockScroll} name="Scroll stock"><primitive object={figure.stock}/></group>
@@ -203,7 +210,7 @@ function World({attempt,orbiting,gunView,entering,entrancePose,selectedPart,hove
       <group ref={crownScroll} name="Scroll crown"><group ref={crownEntry}><group ref={crownInspect}><primitive object={figure.upper}/></group></group></group>
       <group ref={cradleScroll} name="Scroll cradle"><group ref={cradleEntry}><group ref={cradleInspect}><primitive object={figure.lower}/></group></group></group>
       <group name="Scroll core" ref={coreScroll}><group ref={coreEntry}>
-        <group name="Core reveal" ref={coreMount}><FloatingCore paused={paused} rig={rig}/><group ref={anchor} position={[.08,.12,.15]}/></group>
+        <group name="Core reveal" ref={coreMount}><Reactor paused={paused} compact={compact} rig={rig} pointer={pointer} finish={figure.finishMap}/><group ref={anchor} position={[.08,.12,0]}/></group>
       </group></group>
     </group></group></group></group></group></group></group></group></group></group></group>
   </>;
@@ -225,7 +232,8 @@ export default function HeroScene({transitioning,attempt=0,orbiting,entering,ent
     const frame = requestAnimationFrame(() => ScrollTrigger.refresh());
     return () => cancelAnimationFrame(frame);
   },[entering]);
-  const rig=useRef<Signal>({open:paused?0:1,inspect:0,light:0,handoff:0,story:createScrollPose()});
+  const rig=useRef<Signal>({open:paused?0:1,inspect:0,light:0,handoff:0,aperture:0,story:createScrollPose()});
+  const [parked,setParked]=useState(false);
   const [ready,setReady]=useState(false),[failed,setFailed]=useState(false),[visible,setVisible]=useState(true);
   const loaded=useCallback(()=>{setReady(true);onReady();},[onReady]);
   const lost=useCallback(()=>{setFailed(true);onUnavailable();},[onUnavailable]);
@@ -243,47 +251,64 @@ export default function HeroScene({transitioning,attempt=0,orbiting,entering,ent
     const journey=document.getElementById('loadout');
     const scene=stage.current?.closest('section') as HTMLElement|null;
     const projects=document.getElementById('projects');
-    if(failed||paused||!journey||!scene||!projects){
+    const deck=projects?.querySelector<HTMLElement>('.project-loadout');
+    if(failed||paused||!journey||!scene||!projects||!deck){
+      setParked(false);
       scene?.style.setProperty('--exit-progress','0');
       redraw.current();
       return;
     }
     const caption=scene.querySelector<HTMLElement>('.artifact-caption .micro');
-    const header=document.querySelector('body > #root > header');
+    const header=document.querySelector<HTMLElement>('body > #root > header');
     const heading=projects.querySelector('.loadout-heading');
     const cards=projects.querySelectorAll('[data-handoff-card]');
     const summary=projects.querySelector('.equipped-project');
-    const handoff={progress:0,light:0};
-    const handoffLength=compact?.36:.29;
+    let centerY=scene.offsetHeight/2, diagonal=Math.hypot(scene.offsetWidth,scene.offsetHeight)/2;
     function updateCaption(progress:number){
-      stage.current?.toggleAttribute('data-transforming',progress>.34&&progress<.84);
+      stage.current?.toggleAttribute('data-transforming',progress>.09);
       const beat=descendingBeats.find(beat=>progress>=beat.at);
       if(caption&&beat&&caption.textContent!==beat.name)caption.textContent=beat.name;
     }
-    function draw(time:number){
-      updateCaption(Math.min(1,time));
-      rig.current.handoff=handoff.progress;
-      scene?.style.setProperty('--exit-progress',handoff.progress.toFixed(4));
-      scene?.style.setProperty('--handoff-light',handoff.light.toFixed(4));
+    let covered=false;
+    const draw=(time:number)=>{
+      updateCaption(time);
+      const aperture=T.MathUtils.smoothstep(time,.80,.996)*1.04;
+      rig.current.aperture=aperture;
+      scene.style.setProperty('--exit-progress',T.MathUtils.smoothstep(time,0,.20).toFixed(4));
+      scene.inert=time>=.20;
+      // The anchor remains in flow. Only its contents ride the pinned camera.
+      const complete=time>=.9995;
+      if(complete!==covered){covered=complete;setParked(complete);}
+      const active=time>.80&&!complete;
+      projects.toggleAttribute('data-in-transit',active&&aperture<1);
+      const offset=active?Math.min(0,(header?.offsetHeight??0)-projects.getBoundingClientRect().top):0;
+      deck.style.transform=active?'translateY('+offset+'px)':'';
+      deck.style.clipPath=complete?'':active?'circle('+aperture*diagonal+'px at 50% '+centerY+'px)':'inset(50%)';
       redraw.current();
-    }
+    };
+    const revealFocusedProject=()=>{
+      if(rig.current.aperture<1)projects.scrollIntoView({block:'start',behavior:'instant'});
+    };
+    projects.addEventListener('focusin',revealFocusedProject);
+    setParked(false);
     const ctx=gsap.context(()=>{
       const sequence=gsap.timeline({
         onUpdate:()=>draw(sequence.time()),
         scrollTrigger:{
-          id:'cinder-story',trigger:journey,start:()=>'top '+(header?.clientHeight??0)+'px',
-          end:()=>'+='+Math.max(1,(journey.offsetHeight-scene.offsetHeight)*(1+handoffLength)),scrub:true,
-          onRefresh:()=>draw(sequence.time()),
+          id:'cinder-story',trigger:journey,start:()=>'top '+(header?.offsetHeight??0)+'px',
+          end:()=>'+='+Math.max(1,journey.offsetHeight-scene.offsetHeight),scrub:.52,
+          onRefresh:()=>{
+            const top=parseFloat(getComputedStyle(scene).top);
+            centerY=scene.offsetHeight/2+top-(header?.offsetHeight??0);
+            diagonal=Math.hypot(scene.offsetWidth,scene.offsetHeight)/2;
+            draw(sequence.time());
+          },
         },
       });
       buildScrollStory(sequence,target);
-      sequence.addLabel('Project handoff',1)
-        .to(handoff,{progress:1,duration:handoffLength,ease:'none'},1)
-        .to(handoff,{light:1,duration:handoffLength*.34,ease:'sine.inOut'},1-handoffLength*.10)
-        .to(handoff,{light:0,duration:handoffLength*.66,ease:'sine.out'},1+handoffLength*.26);
-      if(heading)sequence.fromTo(heading,{opacity:.08,y:18},{opacity:1,y:0,duration:handoffLength*.44,ease:'sine.out'},1-handoffLength*.05);
-      if(cards.length)sequence.fromTo(cards,{opacity:.12,y:20},{opacity:1,y:0,duration:handoffLength*.44,stagger:handoffLength*.085,ease:'sine.out'},1+handoffLength*.24);
-      if(summary)sequence.fromTo(summary,{opacity:.42,y:10},{opacity:1,y:0,duration:handoffLength*.34,ease:'sine.out'},1+handoffLength*.64);
+      if(heading)sequence.fromTo(heading,{y:42},{y:0,duration:.145,ease:'power2.out'},.85);
+      if(cards.length)sequence.fromTo(cards,{scale:.62,y:64},{scale:1,y:0,duration:.142,stagger:{each:.021,from:'center'},ease:'power2.out'},.825);
+      if(summary)sequence.fromTo(summary,{y:54},{y:0,duration:.10,ease:'power2.out'},.90);
     },journey);
     ScrollTrigger.refresh();
     const refresh=requestAnimationFrame(()=>ScrollTrigger.refresh());
@@ -297,7 +322,11 @@ export default function HeroScene({transitioning,attempt=0,orbiting,entering,ent
       ro.disconnect();cancelAnimationFrame(resizeRaf);cancelAnimationFrame(refresh);
       ctx.revert();copyScrollPose(target,rest);rig.current.handoff=0;
       scene.style.setProperty('--exit-progress','0');
-      scene.style.removeProperty('--handoff-light');
+      rig.current.aperture=0;
+      projects.removeEventListener('focusin',revealFocusedProject);
+      scene.inert=false;
+      projects.removeAttribute('data-in-transit');
+      deck.style.clipPath=deck.style.transform='';
       updateCaption(0);
     };
   },[failed,paused,compact]);
@@ -356,7 +385,7 @@ export default function HeroScene({transitioning,attempt=0,orbiting,entering,ent
       else onSelect(event.clientX,event.clientY,event.pointerType==='touch');
     }}
     onPointerCancel={()=>{press.current=null;clearHover();}}>
-    {failed?fallback:<RenderBoundary fallback={fallback} onFailure={lost}><Canvas frameloop={visible&&pageVisible&&!hidden?(paused||(entering&&!transitioning)?'demand':'always'):'never'} camera={{fov:32,near:.1,far:72}} dpr={[.8,compact?1.15:1.5]} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}}>
+    {failed?fallback:<RenderBoundary fallback={fallback} onFailure={lost}><Canvas frameloop={visible&&pageVisible&&!hidden?(parked||paused||(entering&&!transitioning)?'demand':'always'):'never'} camera={{fov:32,near:.018,far:72}} dpr={[.8,compact?1.15:1.5]} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}}>
       <World attempt={attempt} orbiting={orbiting} gunView={gunView} entering={entering} entrancePose={entrancePose} picker={picker} selectedPart={selectedPart} hoverPart={hoverPart} pointer={pointer} rig={rig} pin={pin} paused={paused} inspecting={inspecting} partInspecting={partInspecting} onReady={loaded} onLost={lost} redraw={redraw}/>
     </Canvas></RenderBoundary>}
     {!ready&&!failed&&!entering&&fallback}

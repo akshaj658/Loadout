@@ -10,6 +10,7 @@ attribute float ground;
 attribute vec3 timing;
 attribute vec3 depthCue; // x: layer (0=far, 1=mid, 2=fore), y: softness (0=crisp..1=bokeh), z: energy scale
 uniform float time;
+uniform float pull;
 uniform float density;
 uniform vec2 coreNdc;
 uniform float aspect;
@@ -68,6 +69,11 @@ void main(){
   spin=phase+time*(.52+seed*.74);
 
   if(opacity<.002){gl_Position=vec4(3.,3.,3.,1.);gl_PointSize=1.;return;}
+  vec2 delta=(ndc-coreNdc)*vec2(aspect,1.);
+  float angle=pull*(.6+seed*2.);
+  delta=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*delta;
+  clip.xy=(coreNdc+delta*(1.-pull)/vec2(aspect,1.))*clip.w;
+  opacity*=1.-pull;
   gl_Position=clip;
   gl_PointSize=clamp(timing.z*density/max(2.,-mv.z),1.8,155.);
 }`;
@@ -158,13 +164,13 @@ function makePool(compact:boolean){
   return geometry;
 }
 
-export function EmberField({paused,compact,coreNdc}:{paused:boolean;compact:boolean;coreNdc:RefObject<T.Vector2>}){
+export function EmberField({paused,compact,coreNdc,rig}:{rig:RefObject<{handoff:number}>;paused:boolean;compact:boolean;coreNdc:RefObject<T.Vector2>}){
   const atlas=useMemo(()=>{const tex=new T.CanvasTexture(createFlakeAtlas());tex.colorSpace=T.SRGBColorSpace;return tex;},[]);
   const geometry=useMemo(()=>makePool(compact),[compact]);
   useEffect(()=>()=>atlas.dispose(),[atlas]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);
   const uniforms=useMemo(()=>({
-    time:{value:0},density:{value:1},flakeAtlas:{value:atlas},
+    time:{value:0},pull:{value:0},density:{value:1},flakeAtlas:{value:atlas},
     coreNdc:{value:new T.Vector2(.2,0)},aspect:{value:1},compactMode:{value:0},
   }),[atlas]);
   const elapsed=useRef(0),material=useRef<T.ShaderMaterial>(null!);
@@ -172,6 +178,7 @@ export function EmberField({paused,compact,coreNdc}:{paused:boolean;compact:bool
     if(!paused)elapsed.current+=Math.min(dt,.08);
     const u=material.current.uniforms;
     u.time.value=elapsed.current;
+    u.pull.value=T.MathUtils.smoothstep(rig.current.handoff,.38,.56);
     u.density.value=size.height*.5*gl.getPixelRatio()*camera.projectionMatrix.elements[5];
     u.coreNdc.value.copy(coreNdc.current);
     u.aspect.value=size.width/Math.max(1,size.height);

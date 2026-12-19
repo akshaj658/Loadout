@@ -1214,9 +1214,13 @@ h1 {
 }
 
 /* Keep the scroll range in the layout before the renderer loads or history restores. */
-.loadout-journey {
+main {
   --header-height: 76px;
-  --story-travel: 225svh;
+  --stage-height: max(550px, 100svh - var(--header-height));
+  --story-travel: 350svh;
+}
+
+.loadout-journey, .project-anchor {
   scroll-margin-top: var(--header-height)
 }
 
@@ -1229,42 +1233,48 @@ h1 {
 
 .loadout-journey[data-cinematic=true] #loadout-scene {
   position: sticky;
-  top: var(--header-height)
+  height: var(--stage-height);
+  max-height: none;
+  /* Center the bore when the minimum hero height exceeds a landscape screen. */
+  top: min(var(--header-height), (100svh + var(--header-height) - var(--stage-height)) / 2)
 }
 
-.loadout-journey[data-cinematic=true] #loadout-scene[data-entering=false] .scene {
-  opacity: clamp(0, calc(1 - (var(--exit-progress, 0) - .12) / .77), 1);
-}
-
-.loadout-journey[data-cinematic=true] #loadout-scene[data-entering=false] .scene-shade::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 64% 99%, #bc643377, #7b4a2926 30%, transparent 67%);
-  opacity: var(--handoff-light,0);
-}
-
+.loadout-journey[data-cinematic=true] #loadout-scene[data-entering=false] .scene-shade,
 .loadout-journey[data-cinematic=true] #loadout-scene[data-entering=false] .identity,
 .loadout-journey[data-cinematic=true] #loadout-scene[data-entering=false] .artifact-caption,
 .loadout-journey[data-cinematic=true] #loadout-scene[data-entering=false] .artifact-code,
 .loadout-journey[data-cinematic=true] #loadout-scene[data-entering=false] .hero-foot,
 .loadout-journey[data-cinematic=true] #loadout-scene[data-entering=false] .frame-corners,
 .loadout-journey[data-cinematic=true] #loadout-scene[data-entering=false] .core-pin {
-  opacity: clamp(0, calc(1 - var(--exit-progress, 0) * 1.9), 1);
+  opacity: clamp(0, calc(1 - var(--exit-progress, 0)), 1);
 }
 
 .loadout-journey[data-cinematic=true] #loadout-scene[data-entering=false] .identity {
   transform: translateY(calc(-50% - var(--exit-progress, 0) * 18px));
 }
 
-.loadout-journey[data-cinematic=true] + .project-loadout {
-  margin-top: calc(-1 * clamp(58px, 13svh, 120px));
+.loadout-journey[data-cinematic=true] + .project-anchor {
+  margin-top: calc(-1 * var(--stage-height));
+  position: relative;
+  z-index: 1;
 }
 
+.project-anchor[data-in-transit] .project-loadout {
+  pointer-events: none;
+  will-change: transform, clip-path;
+}
+
+#loadout-scene[inert] { pointer-events: none }
+
 @media(max-width:760px) {
-  .loadout-journey {
+  main {
     --header-height: 60px;
-    --story-travel: 185svh
+    --stage-height: max(688px, 100svh - var(--header-height));
+    --story-travel: 300svh
+  }
+
+  .loadout-journey[data-cinematic=true] #loadout-scene[data-orbiting=false][data-parts=false][data-inspect=false] .scene {
+    top: 0;
   }
 
   .loadout-journey[data-cinematic=true] #loadout-scene[data-entering=false] .identity {

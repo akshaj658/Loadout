@@ -66,7 +66,7 @@ const families: Family[] = [
   { "key": "vane-inlay", "label": "Vane inlay", "assembly": "Barrel housing", "kind": "trim", "count": 1, "paired": true, "parent": "lower-trim", "description": "A copper seam picks up the taper along the lower edge." },
   { "key": "sink", "label": "Heat sink base", "assembly": "Core chamber", "kind": "panel", "count": 1, "paired": false, "parent": "chamber", "description": "A raised ceramic base carries the stepped fins above the chamber." },
   { "key": "sink-fin", "label": "Heat sink fin", "assembly": "Core chamber", "kind": "vent", "count": 11, "paired": false, "parent": "sink", "description": "A graphite fin and its narrow metal accent share one inspection target." },
-  { "key": "core", "label": "Suspended core", "assembly": "Core chamber", "kind": "core", "count": 1, "paired": false, "parent": "chamber", "description": "A faceted amber field floats inside the open bearing, encircled by an independent filament." },
+  { "key": "core", "label": "Suspended core", "assembly": "Core chamber", "kind": "core", "count": 1, "paired": false, "parent": "chamber", "description": "Three titanium rings stabilize a singularity behind a retractable iris. Scroll through the chamber to reach the project loadout." },
 ];
 const familyByKey = new Map(families.map(f => [f.key, f]));
 export function partId(key: string, side = 0, index = 0) {

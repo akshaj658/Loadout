@@ -138,7 +138,8 @@ export default function ProjectLoadout({ index, previews, paused, covered, onSel
   }, []);
 
   return (
-    <section id="projects" className="content-section project-loadout" aria-labelledby="projects-heading">
+    <section id="projects" className="project-anchor" aria-labelledby="projects-heading">
+      <div className="content-section project-loadout">
       <div className="section-heading loadout-heading">
         <h2 id="projects-heading">Project loadout<span>.</span></h2>
         <p>Rotate a core to explore it. Select it to equip its project.</p>
@@ -162,6 +163,7 @@ export default function ProjectLoadout({ index, previews, paused, covered, onSel
             {project.stack.map(technology => <li key={technology}>{technology}</li>)}
           </ul>
         </motion.div>
+      </div>
       </div>
     </section>
   );
