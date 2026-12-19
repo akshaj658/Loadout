@@ -16,9 +16,30 @@ export type Project = {
   screenshot?: { src: string; alt: string; caption?: string };
   preview: string;
   layers: { name: string; title: string; body: string }[];
+  hotspotLayers: [number, number, number];
 };
 
 export const projects: Project[] = [
+  {
+    id: 'exhacker',
+    preview: assetUrl('exhacker.webp'),
+    core: 'telemetry',
+    name: 'exHacker',
+    kind: 'Hackathon strategy',
+    form: 'Strategy core',
+    color: '#f1ae76',
+    rgb: [1, 0.56, 0.22],
+    summary: 'An AI copilot that helps hackathon teams rank ideas and turn a chosen direction into a build plan, pitch, and report.',
+    stack: ['Next.js', 'TypeScript', 'FastAPI', 'LangGraph', 'Groq'],
+    source: 'https://github.com/akshaj658/exHacker',
+    demo: 'https://ex-hacker.vercel.app/',
+    hotspotLayers: [0, 1, 2],
+    layers: [
+      { name: 'Interface', title: 'Choose what to build.', body: 'The Next.js interface takes a challenge statement, shows progress through the workflow, and lets the team choose or edit an idea before continuing.' },
+      { name: 'Workflow', title: 'Compare possible directions.', body: 'Specialized agents analyze the challenge, identify opportunities, and score ideas. FastAPI serves the workflow and LangGraph coordinates agent execution.' },
+      { name: 'Deliverables', title: 'Take the idea into the hackathon.', body: 'The selected idea becomes an MVP scope, a technical roadmap, a deck outline, several pitch scripts, and a final report.' }
+    ]
+  },
   {
     id: 'qravikon',
     preview: assetUrl('qravikon.webp'),
@@ -33,6 +54,7 @@ export const projects: Project[] = [
     stack: ['React', 'Express', 'Supabase', 'OpenAI SDK', 'Tavily'],
     source: 'https://github.com/akshaj658/qravikon',
     demo: 'https://qravikon.vercel.app/project/demo',
+    hotspotLayers: [0, 1, 2],
     screenshot: {
       src: assetUrl('qravikon-demo.webp'),
       alt: 'Qravikon’s demo showing the Idea Clarification stage, workflow progress, and the project copilot.',
@@ -55,28 +77,12 @@ export const projects: Project[] = [
     rgb: [0.26, 0.87, 0.85],
     summary: 'A retrieval system for finding related moments across video, audio, images, and PDFs.',
     stack: ['Python', 'FastAPI', 'Whisper', 'Qdrant'],
+    source: 'https://github.com/akshaj658/SynchroRAG',
+    hotspotLayers: [2, 0, 1],
     layers: [
       { name: 'Ingest', title: 'Read across formats.', body: 'A FastAPI ingestion pipeline takes in mixed media. Whisper transcribes audio and OCR extracts text from images and documents.' },
       { name: 'Index', title: 'Give the content a timeline.', body: 'Qdrant holds the vector index. A temporal knowledge graph keeps track of relationships between pieces of content and when they occur.' },
       { name: 'Retrieve', title: 'Find the matching moment.', body: 'Hybrid retrieval brings semantic matches and temporal context together so a query can surface relevant parts of the source material.' }
-    ]
-  },
-  {
-    id: 'esports-manager',
-    preview: assetUrl('esports-manager.webp'),
-    core: 'telemetry',
-    name: 'Esports Manager',
-    kind: 'Team analytics',
-    form: 'Telemetry core',
-    color: '#f1ae76',
-    rgb: [1, 0.56, 0.22],
-    summary: 'A full-stack esports dashboard that brings team data into one visual interface.',
-    contribution: 'I focused on the backend and its connection to the React dashboard, using Supabase and PostgreSQL for team data.',
-    stack: ['React', 'Vite', 'Supabase', 'PostgreSQL', 'Recharts'],
-    layers: [
-      { name: 'Store', title: 'Keep the data together.', body: 'Team data lives in PostgreSQL through Supabase. A shared data store gives the dashboard a consistent source to read from.' },
-      { name: 'Connect', title: 'Build the backend.', body: 'My focus on this project was the backend and its connection to the React dashboard. Vite powers the frontend and Tailwind handles the interface styling.' },
-      { name: 'Visualize', title: 'Make the numbers readable.', body: 'The React interface uses Recharts to present the team data visually. It brings my interest in esports into the software I build.' }
     ]
   }
 ];

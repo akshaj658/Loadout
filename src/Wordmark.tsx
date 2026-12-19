@@ -1,22 +1,23 @@
 import { assetUrl } from './assets';
 import './brand.css';
 
+export type BrandTone = 'amber' | 'violet';
+
 type Props = {
   className?: string;
-  sizes: string;
   loading?: 'eager' | 'lazy';
-  variant?: 'standard' | 'navigation';
+  tone?: BrandTone;
+  variant?: 'titanium' | 'navigation' | 'monogram';
 };
 
 const artwork = {
-  standard: { name: 'akshaj-wordmark', width: 704, height: 198 },
-  navigation: { name: 'akshaj-nav-wordmark', width: 700, height: 192 },
+  titanium: { prefix: 'akshaj', suffix: '', width: 1684, height: 530 },
+  navigation: { prefix: 'akshaj', suffix: '-nav', width: 1790, height: 530 },
+  monogram: { prefix: 'ak', suffix: '', width: 232, height: 144 },
 };
 
-export default function Wordmark({ className = '', sizes, loading = 'eager', variant = 'standard' }: Props) {
-  const { name, width, height } = artwork[variant];
-  const small = assetUrl(`brand/${name}-${width / 2}.webp`);
-  const large = assetUrl(`brand/${name}-${width}.webp`);
-  return <img className={`wordmark ${className}`} src={small} srcSet={`${small} ${width / 2}w, ${large} ${width}w`}
-    sizes={sizes} width={width} height={height} alt="" decoding="async" loading={loading} />;
+export default function Wordmark({ className = '', loading = 'eager', tone = 'amber', variant = 'titanium' }: Props) {
+  const { prefix, suffix, width, height } = artwork[variant];
+  return <img className={`wordmark ${className}`} src={assetUrl(`brand/${prefix}-${tone}${suffix}.svg`)}
+    width={width} height={height} alt="" decoding="async" loading={loading} />;
 }

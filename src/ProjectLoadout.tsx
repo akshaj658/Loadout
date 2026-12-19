@@ -4,6 +4,7 @@ import { projects } from './projects';
 import { Icon } from './Icons';
 import type { CoreOrientation, CorePreview } from './corePreview';
 import './loadout.css';
+import OptionalContentBoundary from './OptionalContentBoundary';
 
 const CardCoreCanvas = lazy(() => import('./scene/CardCoreCanvas'));
 
@@ -149,7 +150,7 @@ export default function ProjectLoadout({ index, previews, paused, covered, onSel
             <ProjectCard key={entry.id} index={i} preview={previews[i]} selected={i === index} wake={() => wake.current()}
               onSelect={() => onSelect(i)} onInspect={(button, orientation) => onInspect(i, button, orientation)} />)}
         </ul>
-        {mounted && <Suspense fallback={null}><CardCoreCanvas previews={previews} wake={wake} paused={paused} covered={covered} /></Suspense>}
+        {mounted && <OptionalContentBoundary fallback={null}><Suspense fallback={null}><CardCoreCanvas previews={previews} wake={wake} paused={paused} covered={covered} /></Suspense></OptionalContentBoundary>}
       </div>
 
       <div className="equipped-project" data-project-id={project.id} aria-live="polite" aria-atomic="true">

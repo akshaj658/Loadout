@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { PARTS, findPart } from './scene/parts';
 import { Icon } from './Icons';
 import './parts.css';
@@ -8,21 +9,30 @@ const assemblies = Array.from(new Set(PARTS.map(p => p.assembly)));
 export default function PartsInspector({ embedded = false, selected, onSelect, onClose, onProject }: Props) {
   const active = selected ? findPart(selected) : undefined;
   const [group, setGroup] = useState(active?.assembly ?? ''), [search, setSearch] = useState('');
-  const close = useRef<HTMLButtonElement>(null), dialog = useRef<HTMLElement>(null);
+  const close = useRef<HTMLButtonElement>(null), dialog = useRef<HTMLDialogElement>(null);
   const last = useRef(active?.assembly);
   useEffect(() => { if (active && last.current !== active.assembly) { last.current = active.assembly; setGroup(active.assembly); setSearch(''); } }, [active]);
   useEffect(() => { if (!embedded) close.current?.focus({ preventScroll: true }); }, [embedded]);
   const closeAction = useRef(onClose); closeAction.current = onClose;
   useEffect(() => {
     if (embedded) return;
+    const node = dialog.current!; node.showModal();
     const old = document.body.style.overflow; document.body.style.overflow = 'hidden';
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); closeAction.current(); } };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeAction.current(); }
+      if (e.key === 'Tab') {
+        const controls = [...node.querySelectorAll<HTMLElement>('button:not(:disabled), input, [tabindex="0"]')];
+        const first = controls[0], last = controls.at(-1);
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+      }
+    };
     window.addEventListener('keydown', key);
-    return () => { document.body.style.overflow = old; window.removeEventListener('keydown', key); };
+    return () => { node.close(); document.body.style.overflow = old; window.removeEventListener('keydown', key); };
   }, [embedded]);
   const term = search.trim().toLowerCase();
   const visible = PARTS.filter(p => term ? (p.assembly + ' ' + p.label).toLowerCase().includes(term) : p.assembly === group);
-    return <section className="parts-panel" ref={dialog} id="gun-parts-panel" role={embedded ? undefined : 'dialog'} aria-modal={!embedded || undefined} aria-labelledby="part-heading">
+    const panel = <section className="parts-panel" id="gun-parts-panel" aria-labelledby="part-heading">
       <div className="parts-head"><span className="eyebrow"><i className="signal" />Cinder–01</span><button ref={close} onClick={onClose} aria-label={embedded ? 'Close parts index' : 'Return to loadout'}><Icon name="close" /></button></div>
       <h2 id="part-heading">{active?.label ?? 'Parts index'}</h2>
       {active && <p className="part-description" aria-live="polite">{active.description}</p>}
@@ -35,4 +45,6 @@ export default function PartsInspector({ embedded = false, selected, onSelect, o
         {(term || group) && !visible.length && <p>No matching parts.</p>}
       </div>
     </section>;
+  return embedded ? panel : createPortal(<dialog ref={dialog} className="parts-dialog" aria-labelledby="part-heading"
+    onCancel={event => { event.preventDefault(); onClose(); }}>{panel}</dialog>, document.body);
 }

@@ -139,7 +139,7 @@
 
 .profile-identity .profile-wordmark {
   position: relative;
-  width: min(83%, 320px);
+  width: clamp(76px, 26%, 108px);
 }
 
 .profile-location {
@@ -393,7 +393,6 @@
     border-bottom: 0;
   }
   .profile-etching { inset: 13px; }
-  .profile-identity .profile-wordmark { width: min(79%, 264px); }
   .profile-location { left: 22px; bottom: 22px; font-size: 9px; }
   .profile-content { border-left-color: #5b4b3e; border-top-color: #aa7c57; padding: clamp(16px, 4.3vw, 27px); }
   .profile-section .profile-title h2 { font-size: clamp(53px, 15vw, 79px); }

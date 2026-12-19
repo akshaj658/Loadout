@@ -1,3 +1,4 @@
+import { usePageVisible } from '../usePageVisible';
 import { setCursorHit } from '../cursorHit';
 import type {EntrancePose} from '../Entrance';
 import {findPart} from './parts';
@@ -25,7 +26,7 @@ export class RenderBoundary extends Component<{children:ReactNode;fallback:React
 type PointerLook={x:number;y:number};
 type Signal={open:number;inspect:number;light:number;handoff:number;story:ScrollPose};
 
-type SceneProps={attempt?:number;orbiting:boolean;entering:boolean;entrancePose:RefObject<EntrancePose>;selectedPart:string|null;onPartSelect:(id:string)=>void;paused:boolean;inspecting:boolean;partInspecting?:boolean;reset:number;onInspect:()=>void;onReady:()=>void;onUnavailable:()=>void;hidden:boolean};
+type SceneProps={transitioning:boolean;attempt?:number;orbiting:boolean;entering:boolean;entrancePose:RefObject<EntrancePose>;selectedPart:string|null;onPartSelect:(id:string)=>void;paused:boolean;inspecting:boolean;partInspecting?:boolean;reset:number;onInspect:()=>void;onReady:()=>void;onUnavailable:()=>void;hidden:boolean};
 const vertex='varying vec3 v; varying vec3 facet;void main(){v=position; facet=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
 const fragment=`varying vec3 v; varying vec3 facet;uniform float phase;uniform float radiance;
 float hash(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
@@ -207,7 +208,8 @@ function World({attempt,orbiting,gunView,entering,entrancePose,selectedPart,hove
     </group></group></group></group></group></group></group></group></group></group></group>
   </>;
 }
-export default function HeroScene({attempt=0,orbiting,entering,entrancePose,selectedPart,onPartSelect,paused,inspecting,partInspecting=false,reset,onInspect,onReady,onUnavailable,hidden}:SceneProps){
+export default function HeroScene({transitioning,attempt=0,orbiting,entering,entrancePose,selectedPart,onPartSelect,paused,inspecting,partInspecting=false,reset,onInspect,onReady,onUnavailable,hidden}:SceneProps){
+  const pageVisible=usePageVisible();
   const stage=useRef<HTMLDivElement>(null),pin=useRef<HTMLButtonElement>(null);
   const pointer=useRef<PointerLook>({x:0,y:0});
   const press=useRef<{id:number;x:number;y:number;moved:boolean;core:boolean}|null>(null);
@@ -354,7 +356,7 @@ export default function HeroScene({attempt=0,orbiting,entering,entrancePose,sele
       else onSelect(event.clientX,event.clientY,event.pointerType==='touch');
     }}
     onPointerCancel={()=>{press.current=null;clearHover();}}>
-    {failed?fallback:<RenderBoundary fallback={fallback} onFailure={lost}><Canvas frameloop={visible&&!hidden?(paused?'demand':'always'):'never'} camera={{fov:32,near:.1,far:72}} dpr={[.8,compact?1.15:1.5]} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}}>
+    {failed?fallback:<RenderBoundary fallback={fallback} onFailure={lost}><Canvas frameloop={visible&&pageVisible&&!hidden?(paused||(entering&&!transitioning)?'demand':'always'):'never'} camera={{fov:32,near:.1,far:72}} dpr={[.8,compact?1.15:1.5]} gl={{antialias:true,alpha:true,powerPreference:'high-performance'}}>
       <World attempt={attempt} orbiting={orbiting} gunView={gunView} entering={entering} entrancePose={entrancePose} picker={picker} selectedPart={selectedPart} hoverPart={hoverPart} pointer={pointer} rig={rig} pin={pin} paused={paused} inspecting={inspecting} partInspecting={partInspecting} onReady={loaded} onLost={lost} redraw={redraw}/>
     </Canvas></RenderBoundary>}
     {!ready&&!failed&&!entering&&fallback}

@@ -55,6 +55,7 @@ export default function Entrance({ phase, pose, ready, failed, paused, onRetry }
   }, [pose]);
 
   useLayoutEffect(() => {
+    if (reduceMotion.current) { finishEntrance(); return; }
     const node = root.current!;
     const reduced = reduceMotion.current;
     const resumeTime = entranceSession.time;
@@ -67,6 +68,7 @@ export default function Entrance({ phase, pose, ready, failed, paused, onRetry }
       const fragments = $('.crystal-fragment');
       const pulse = $('.crystal-pulse');
       const wordmark = $('.entrance-wordmark');
+      const wordmarkLight = $('.entrance-wordmark-light');
       const motion = gsap.timeline({
         paused: true,
         onUpdate: () => { entranceSession.time = motion.time(); },
@@ -103,7 +105,9 @@ export default function Entrance({ phase, pose, ready, failed, paused, onRetry }
           .to(center, { scale: 1, duration: 1.10, ease: 'power2.out' }, 4.75)
           .to(pulse, { opacity: .95, strokeDashoffset: 0, duration: .78, ease: 'power2.out' }, 4.35)
           .to(pulse, { opacity: .20, duration: .78, ease: 'sine.out' }, 5.17)
-          .fromTo(wordmark, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: .53, ease: 'sine.out' }, 5.72);
+          .to(wordmark, { opacity: 1, duration: .68, ease: 'sine.out' }, 4.72)
+          .fromTo(wordmarkLight, { backgroundPosition: '100% 0' },
+            { backgroundPosition: '0% 0', duration: 1.10, ease: 'sine.inOut' }, 4.90);
       }
 
       motion.call(() => setStageStep(1), [], 2.15)
@@ -192,7 +196,10 @@ export default function Entrance({ phase, pose, ready, failed, paused, onRetry }
         </g>
       </svg></div>)}
     </div>
-    <Wordmark className="entrance-wordmark" sizes="(max-height: 560px) 208px, min(54vw, 258px)" />
+    <div className="entrance-wordmark" aria-hidden="true">
+      <Wordmark />
+      <span className="entrance-wordmark-light" />
+    </div>
     <div className="entrance-controls">
       <p role="status">{statusText}</p>
 

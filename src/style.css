@@ -1272,3 +1272,8 @@ h1 {
   }
 }
 .identity > :is(h1,h2,p) { pointer-events:auto; }
+
+.details-unavailable { max-width:min(480px, calc(100vw - 32px)); padding:24px; border:1px solid var(--line); background:var(--ash); color:var(--paper); }
+.details-unavailable::backdrop { background:#000b; }
+.details-unavailable p { margin:16px 0; line-height:1.6; }
+input:focus-visible { outline:2px solid var(--orange); outline-offset:3px; }

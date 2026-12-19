@@ -4,14 +4,14 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Icon } from './Icons';
 import { dossier, profile } from './profile';
-import Wordmark from './Wordmark';
+import Wordmark, { type BrandTone } from './Wordmark';
 import './profile.css';
 
 gsap.registerPlugin(ScrollTrigger);
 
 const tabEase = cubicBezier(.22, .67, .28, 1);
 
-export default function DeveloperProfile({ entering, paused }: { entering: boolean; paused: boolean }) {
+export default function DeveloperProfile({ entering, paused, tone }: { entering: boolean; paused: boolean; tone: BrandTone }) {
   const section = useRef<HTMLElement>(null);
   const plate = useRef<HTMLDivElement>(null);
   const glow = useRef<HTMLSpanElement>(null);
@@ -137,7 +137,7 @@ export default function DeveloperProfile({ entering, paused }: { entering: boole
 
       <div className="profile-identity" aria-hidden="true">
         <div className="profile-etching" />
-        <Wordmark className="profile-wordmark" sizes="(max-width: 690px) 264px, 320px" loading="lazy" />
+        <Wordmark className="profile-wordmark" variant="monogram" tone={tone} loading="lazy" />
         <span className="profile-location">{profile.location}</span>
       </div>
 

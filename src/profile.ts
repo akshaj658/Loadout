@@ -7,7 +7,7 @@ export const profile = {
   school: 'Scaler School of Technology',
   location: 'Bengaluru',
   github: 'https://github.com/akshaj658',
-  linkedin: 'https://linkedin.com/in/akshaj-g-a28511378',
+  linkedin: 'https://www.linkedin.com/in/akshaj658/',
   discord: 'n0tsync',
   email: 'mailto:akshaj658@gmail.com',
   toolkit: ['Java', 'Python', 'TypeScript'],
@@ -46,7 +46,7 @@ export const dossier: readonly DossierPage[] = [
       },
       {
         date: '2026-12', dateLabel: 'Dec 2026', title: 'Interactive portfolio',
-        description: 'Brought Qravikon, SynchroRAG, and Esports Manager together as interactive 3D project cores.',
+        description: 'Brought exHacker, Qravikon, and SynchroRAG together as interactive 3D project cores.',
       },
     ],
   },

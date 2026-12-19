@@ -11,6 +11,7 @@ import type { CoreOrientation } from './corePreview';
 import { Icon } from './Icons';
 import { setCursorHit } from './cursorHit';
 import './details.css';
+import { usePageVisible } from './usePageVisible';
 
 type DetailProps = {
   index: number;
@@ -75,7 +76,7 @@ function LayerModel({ project, layer, selectLayer, orientation, dragMoved, reque
     <directionalLight position={[2, 1, -3]} intensity={3} color={project.color} />
     <group ref={group} name={'Inspector core ' + project.id}>
       {geometries.map((geometry, i) =>
-        <mesh key={i} geometry={geometry} position-y={(i - 1) * .37}
+        <mesh key={i} geometry={geometry} dispose={null} position-y={(i - 1) * .37}
           onPointerOver={event => { event.stopPropagation(); if (!dragMoved.current) onHover(true); }}
           onPointerOut={() => onHover(false)}
           onClick={event => {
@@ -96,7 +97,8 @@ function ModelViewer({ project, layer, selectLayer, paused, orientation: pose }:
   const [failed, setFailed] = useState(false);
   const [localPause, setLocalPause] = useState(pose.current.manual);
   const [visible, setVisible] = useState(false);
-  const animate = visible && !paused && !localPause;
+  const pageVisible = usePageVisible();
+  const animate = visible && pageVisible && !paused && !localPause;
   useEffect(() => {
     const node = stage.current;
     if (!node) return;
@@ -105,7 +107,7 @@ function ModelViewer({ project, layer, selectLayer, paused, orientation: pose }:
     return () => observer.disconnect();
   }, []);
   const hint = useId();
-  const reset = () => { pose.current = home(); frame.current?.(); };
+  const reset = () => { pose.current = home(); setLocalPause(false); frame.current?.(); };
   const onFailure = useMemo(() => () => setFailed(true), []);
   function down(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0) return;
@@ -119,6 +121,7 @@ function ModelViewer({ project, layer, selectLayer, paused, orientation: pose }:
     const dx = event.clientX - start.x, dy = event.clientY - start.y;
     if (!dragMoved.current && Math.hypot(dx, dy) < 6) return;
     dragMoved.current = true;
+    setLocalPause(true);
     setCursorHit(stage.current, false);
     Object.assign(pose.current, { manual: true, yaw: start.yaw + dx * .012, pitch: T.MathUtils.clamp(start.pitch + dy * .009, -1.2, 1.2) });
     frame.current?.();
@@ -130,6 +133,7 @@ function ModelViewer({ project, layer, selectLayer, paused, orientation: pose }:
     if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
     event.preventDefault();
     pose.current.manual = true;
+    setLocalPause(true);
     if (event.key === 'ArrowLeft') pose.current.yaw -= .16;
     if (event.key === 'ArrowRight') pose.current.yaw += .16;
     if (event.key === 'ArrowUp') pose.current.pitch = Math.max(-1.2, pose.current.pitch - .14);
@@ -232,7 +236,7 @@ export default function ProjectDetails({ index, onClose, paused, initialLayer = 
         </div>
         <div className="pd-media">
           <ModelViewer key={project.id} project={project} layer={layer} selectLayer={setLayer} paused={paused} orientation={orientation} />
-          {project.screenshot && <figure className="pd-screenshot"><img src={project.screenshot.src} alt={project.screenshot.alt} />{project.screenshot.caption && <figcaption>{project.screenshot.caption}</figcaption>}</figure>}
+          {project.screenshot && <figure className="pd-screenshot"><img src={project.screenshot.src} alt={project.screenshot.alt} width="1040" height="720" loading="lazy" />{project.screenshot.caption && <figcaption>{project.screenshot.caption}</figcaption>}</figure>}
         </div>
       </div>
     </motion.div>

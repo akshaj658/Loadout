@@ -42,7 +42,7 @@
     z-index: 3
 }
 
-.entrance .entrance-wordmark {
+.entrance-wordmark {
     position: absolute;
     z-index: 3;
     left: 50%;
@@ -53,16 +53,29 @@
     pointer-events: none
 }
 
+.entrance-wordmark-light {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 43%, #ff883442 49%, #ffd29a50 51%, transparent 57%) 100% 0 / 300% 100% no-repeat;
+    mask: url('/assets/brand/akshaj-amber.svg') center / contain no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .entrance-wordmark-light { display: none; }
+}
+
+:root[data-motion=off] .entrance-wordmark-light { display: none; }
+
 @media (max-height: 560px) {
     .entrance .entrance-crystal { width: clamp(132px, 32svh, 182px); }
-    .entrance .entrance-wordmark {
+    .entrance-wordmark {
         top: calc(50% + clamp(66px, 16svh, 91px) + 9px);
         width: min(50vw, 208px);
     }
 }
 
 @media (max-height: 410px) and (orientation: landscape) {
-    .entrance .entrance-wordmark {
+    .entrance-wordmark {
         left: 75%;
         top: 50%;
         translate: -50% -50%;

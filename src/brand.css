@@ -17,16 +17,14 @@
 }
 
 .brand-link .wordmark {
-  transition: filter .18s ease, transform .14s ease;
+  transition: filter .18s ease;
 }
 
 @media (hover: hover) {
   .brand-link:hover .wordmark {
-    filter: drop-shadow(0 0 5px #ffac6066);
+    filter: brightness(1.08);
   }
 }
-
-.brand-link:active .wordmark { transform: scale(.97); }
 
 .site-footer {
   display: flex;
@@ -39,7 +37,7 @@
   border-top: 1px solid var(--line);
 }
 
-.footer-brand { width: 188px; }
+.footer-brand { width: clamp(136px, 16vw, 180px); }
 
 .footer-source {
   display: inline-flex;
@@ -51,16 +49,13 @@
 }
 
 @media (max-width: 760px) {
-  .footer-brand { width: 158px; }
   .site-footer { min-height: 76px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .brand-link .wordmark { transition: none; }
-  .brand-link:active .wordmark { transform: none; }
 }
 :root[data-motion=off] .brand-link .wordmark { transition: none; }
-:root[data-motion=off] .brand-link:active .wordmark { transform: none; }
 
 .site-header {
   --header-inset: var(--gutter);
@@ -78,12 +73,8 @@
 }
 
 .nav-brand {
-  width: clamp(190px, 15vw, 220px);
+  width: clamp(176px, 15vw, 208px);
   justify-self: start;
-}
-
-@media (hover: hover) {
-  .nav-brand:hover .wordmark { filter: drop-shadow(0 0 4px #ffad6652); }
 }
 
 .site-navigation {
@@ -160,7 +151,7 @@
     height: 60px;
   }
 
-  .nav-brand { width: clamp(154px, 47vw, 178px); }
+  .nav-brand { width: clamp(142px, 43vw, 174px); }
   .header-github { display: none; }
   .header-menu-toggle {
     display: inline-flex;

@@ -11,8 +11,10 @@ import { createCorePreviews, type CoreOrientation } from './corePreview';
 import CursorCompanion from './CursorCompanion';
 import DeveloperProfile from './DeveloperProfile';
 import { profile } from './profile';
-import Wordmark from './Wordmark';
+import Wordmark, { type BrandTone } from './Wordmark';
 import './style.css';
+import OptionalContentBoundary from './OptionalContentBoundary';
+import { readMotionPreference, saveMotionPreference } from './motionPreference';
 
 const HeroScene = lazy(() => import('./scene/HeroScene'));
 const ProjectDetails = lazy(() => import('./ProjectDetails'));
@@ -24,7 +26,7 @@ class SceneBoundary extends Component<{ children: ReactNode; fallback: ReactNode
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 const sections = ['loadout', 'projects', 'about'];
-function LandingNavigation({ entering }: { entering: boolean }) {
+function LandingNavigation({ entering, tone }: { entering: boolean; tone: BrandTone }) {
   const [active, setActive] = useState(location.hash.slice(1) || 'loadout');
   const [menuOpen, setMenuOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
@@ -43,9 +45,15 @@ function LandingNavigation({ entering }: { entering: boolean }) {
     function outside(event: PointerEvent) {
       if (event.target instanceof Node && !header.current?.contains(event.target)) close();
     }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault(); close(); menuButton.current?.focus({ preventScroll: true });
+    };
+    document.addEventListener('keydown', escape);
     document.addEventListener('pointerdown', outside, { passive: true });
     breakpoint.addEventListener('change', close);
     return () => {
+      document.removeEventListener('keydown', escape);
       document.removeEventListener('pointerdown', outside);
       breakpoint.removeEventListener('change', close);
     };
@@ -61,7 +69,7 @@ function LandingNavigation({ entering }: { entering: boolean }) {
       menuButton.current?.focus({ preventScroll: true });
     }}>
     <a className="brand-link nav-brand" href="#loadout" aria-label="Akshaj, home" onClick={() => setMenuOpen(false)}>
-      <Wordmark variant="navigation" sizes="(max-width: 760px) clamp(154px, 47vw, 178px), clamp(190px, 15vw, 220px)" />
+      <Wordmark variant="navigation" tone={tone} />
     </a>
     <button ref={menuButton} className="header-menu-toggle" type="button" aria-controls="site-navigation"
       aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>
@@ -82,10 +90,10 @@ function LandingNavigation({ entering }: { entering: boolean }) {
     </a>
   </header>;
 }
-function LandingFooter({ entering }: { entering: boolean }) {
+function LandingFooter({ entering, tone }: { entering: boolean; tone: BrandTone }) {
   return <footer className="site-footer" inert={entering}>
     <a className="brand-link footer-brand" href="#loadout" aria-label="Akshaj, back to top">
-      <Wordmark sizes="(max-width: 760px) 158px, 188px" loading="lazy" />
+      <Wordmark tone={tone} loading="lazy" />
     </a>
     <a className="footer-source" href={profile.github} target="_blank" rel="noreferrer">GitHub <Icon name="external" size={13} /></a>
   </footer>;
@@ -115,24 +123,33 @@ function GunInspectionControls({ parts, onParts, onReset, onExit }: { parts: boo
   </div>;
 }
 const hotspotNames = ['Interface', 'Logic', 'Data'];
-// Indices refer to the original project's layers in projects.ts.
-const hotspotLayers = [[0, 1, 2], [2, 0, 1], [2, 1, 0]];
 
 function CoreInspector({ index, paused, layer, setLayer, onDetails, onClose }: { index: number; paused: boolean; layer: number; setLayer: (v: number) => void; onDetails: () => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null), project = projects[index];
+  const hotspot = project.layers[project.hotspotLayers[layer]];
   useLayoutEffect(() => { const dialog = ref.current!; dialog.showModal(); const old = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { dialog.close(); document.body.style.overflow = old; }; }, []);
   return <dialog ref={ref} className="core-dialog" aria-labelledby="inspector-title" onCancel={e => { e.preventDefault(); onClose(); }}>
     <div className="inspect-hotspots" aria-label="Core hotspots">{hotspotNames.map((name, i) => <button key={name} aria-pressed={layer === i} onClick={() => setLayer(i)}><span>0{i + 1}</span>{name}</button>)}</div>
     <motion.div className="inspection-card" initial={paused ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .25 }}>
       <div className="inspection-head"><span className="eyebrow"><i className="signal" />Core inspection</span><button autoFocus className="close" aria-label="Close inspection" onClick={onClose}><Icon name="close" /></button></div>
       <h2 id="inspector-title">{project.name}</h2><div className="layer-label">{hotspotNames[layer]} <span>/ 0{layer + 1}</span></div>
-      <div className="layer-copy" aria-live="polite"><h3>{project.layers[hotspotLayers[index][layer]].title}</h3><p>{project.layers[hotspotLayers[index][layer]].body}</p></div>
+      <div className="layer-copy" aria-live="polite"><h3>{hotspot.title}</h3><p>{hotspot.body}</p></div>
       <button className="primary" onClick={onDetails}>Open project details <Icon name="arrow" /></button>
     </motion.div>
   </dialog>;
 }
+function DetailsUnavailable({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => { const node = dialog.current!; node.showModal(); return () => node.close(); }, []);
+  return <dialog ref={dialog} className="details-unavailable" aria-labelledby="details-unavailable-title"
+    onCancel={event => { event.preventDefault(); onClose(); }}>
+    <h2 id="details-unavailable-title">Project details couldn’t load</h2>
+    <p>Check your connection and reload the page to try again. The project summaries are still available below.</p>
+    <button className="primary" onClick={onClose} autoFocus>Return to projects</button>
+  </dialog>;
+}
 function LandingPage() {
-  const [paused, setPaused] = useState(() => localStorage.getItem('ak-motion') === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [paused, setPaused] = useState(() => readMotionPreference() || matchMedia('(prefers-reduced-motion: reduce)').matches);
   const phase = useSyncExternalStore(entranceSession.subscribe, getEntrancePhase);
   const entering = phase !== 'interactive';
   const entrancePose = useRef<EntrancePose>({ assembly: entering ? 1 : 0, pullback: entering ? 1 : 0, light: 0 });
@@ -198,7 +215,7 @@ const lost = useCallback(() => {
 const retryScene = useCallback(() => {
   setFailed(false); setReady(false); setSceneAttempt(n => n + 1);
 }, []);
-useEffect(() => { const media = matchMedia('(prefers-reduced-motion: reduce)'); const change = () => setPaused(media.matches || localStorage.getItem('ak-motion') === 'off'); media.addEventListener('change', change); return () => media.removeEventListener('change', change); }, []);
+useEffect(() => { const media = matchMedia('(prefers-reduced-motion: reduce)'); const change = () => setPaused(media.matches || readMotionPreference()); media.addEventListener('change', change); return () => media.removeEventListener('change', change); }, []);
 useEffect(() => { document.documentElement.dataset.motion = paused ? 'off' : 'on'; }, [paused]);
 function openCore() { if (inspect || detail) return; opener.current = document.activeElement as HTMLElement; scrollBefore.current = scrollY; fromCore.current = true; fromCard.current = null; detailOrientation.current = undefined; setLayer(0); setInspect(true); }
 function close(orientation?: CoreOrientation) {
@@ -230,16 +247,17 @@ function openProjectDetails(index: number, button: HTMLButtonElement, orientatio
   setLayer(0); setDetail(true);
 }
 const scenePoster = <div className="scene"><div className="scene-poster" role="img" aria-label="Cinder-01 with its illuminated amber core above volcanic ground" /></div>;
-return <MotionConfig reducedMotion={paused ? 'always' : 'never'}><a className="skip" href="#projects" inert={entering}>Skip to projects</a><LandingNavigation entering={entering} />
+const brandTone = projects[project].id === 'qravikon' ? 'violet' : 'amber';
+return <MotionConfig reducedMotion={paused ? 'always' : 'never'}><a className="skip" href="#projects" inert={entering}>Skip to projects</a><LandingNavigation entering={entering} tone={brandTone} />
   <main inert={entering}><div id="loadout" className="loadout-journey" data-cinematic={!paused && !failed}><section id="loadout-scene" aria-label="Developer loadout" data-entering={entering} data-inspect={inspect} data-parts={parts} data-orbiting={orbiting}>
-    <SceneBoundary key={sceneAttempt} fallback={scenePoster} onFailure={lost}><Suspense fallback={entering ? null : <>{scenePoster}<span className="loading" role="status">Loading collectible…</span></>}><HeroScene attempt={sceneAttempt} orbiting={orbiting} entering={entering} entrancePose={entrancePose} paused={paused} inspecting={inspect} partInspecting={parts} selectedPart={selected} onPartSelect={showParts} reset={reset} onInspect={openCore} onReady={loaded} onUnavailable={lost} hidden={detail} /></Suspense></SceneBoundary>
+    <SceneBoundary key={sceneAttempt} fallback={scenePoster} onFailure={lost}><Suspense fallback={entering ? null : <>{scenePoster}<span className="loading" role="status">Loading collectible…</span></>}><HeroScene transitioning={phase === 'transition'} attempt={sceneAttempt} orbiting={orbiting} entering={entering} entrancePose={entrancePose} paused={paused} inspecting={inspect} partInspecting={parts} selectedPart={selected} onPartSelect={showParts} reset={reset} onInspect={openCore} onReady={loaded} onUnavailable={lost} hidden={detail} /></Suspense></SceneBoundary>
     <div className="scene-shade" /><div className="frame-corners" aria-hidden="true"><i /><i /><i /><i /></div>
     <div className="artifact-code"><i />Build <span>/</span> {projects[project].name}</div>
     <HeroIdentity orbiting={orbiting} disabled={failed || !ready} inspect={openGun} />
     {parts && <PartsInspector embedded={orbiting} selected={selected} onSelect={showParts} onClose={returnFromParts} onProject={() => { openCore(); opener.current = orbiting ? gunOpener.current : partOpener.current; setOrbiting(false); setParts(false); setSelected(null); }} />}
     <div className="artifact-caption"><div className="spec-rule" /><div><span className="micro">Equipped collectible</span><strong>Cinder–01</strong></div></div>
     <div className="hero-foot"><a className="scroll-link" href="#projects"><span><Icon name="down" size={13} /></span><span className="scroll-copy">Scroll<span> to explore</span></span></a>
-      <SceneControls onParts={() => showParts(null)} paused={paused} onPause={() => { localStorage.setItem('ak-motion', paused ? 'on' : 'off'); setPaused(!paused); }} /></div>
+      <SceneControls onParts={() => showParts(null)} paused={paused} onPause={() => { saveMotionPreference(!paused); setPaused(!paused); }} /></div>
     {orbiting && <GunInspectionControls parts={parts} onParts={() => {
       if (parts) { returnFromParts(); return; }
       showParts(null);
@@ -247,11 +265,11 @@ return <MotionConfig reducedMotion={paused ? 'always' : 'never'}><a className="s
     }} onReset={() => setReset(n => n + 1)} onExit={exitGun} />}
   </section></div>
     <ProjectLoadout index={project} previews={previews} paused={paused} covered={inspect || detail} onSelect={setProject} onInspect={openProjectDetails} />
-    <DeveloperProfile entering={entering} paused={paused} /></main>
-  <LandingFooter entering={entering} />
+    <DeveloperProfile entering={entering} paused={paused} tone={brandTone} /></main>
+  <LandingFooter entering={entering} tone={brandTone} />
   {entering && <Entrance phase={phase} pose={entrancePose} ready={ready} failed={failed} paused={paused} onRetry={retryScene} />}
-  {inspect && <CoreInspector index={project} paused={paused} layer={layer} setLayer={setLayer} onClose={close} onDetails={() => { detailOrigin.current = document.querySelector(".inspection-card")?.getBoundingClientRect(); setInspect(false); setLayer(hotspotLayers[project][layer]); setDetail(true); }} />}
-  {detail && <Suspense fallback={<div className="loading" role="status">Loading project details…</div>}><ProjectDetails index={project} paused={paused} initialLayer={layer} origin={detailOrigin.current} initialOrientation={detailOrientation.current} onClose={close} /></Suspense>}
+  {inspect && <CoreInspector index={project} paused={paused} layer={layer} setLayer={setLayer} onClose={close} onDetails={() => { detailOrigin.current = document.querySelector(".inspection-card")?.getBoundingClientRect(); setInspect(false); setLayer(projects[project].hotspotLayers[layer]); setDetail(true); }} />}
+  {detail && <OptionalContentBoundary fallback={<DetailsUnavailable onClose={close} />}><Suspense fallback={<div className="loading" role="status">Loading project details…</div>}><ProjectDetails index={project} paused={paused} initialLayer={layer} origin={detailOrigin.current} initialOrientation={detailOrientation.current} onClose={close} /></Suspense></OptionalContentBoundary>}
   <CursorCompanion enabled={!entering} reduced={paused} />
 </MotionConfig>;
 }
