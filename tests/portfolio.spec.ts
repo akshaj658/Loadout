@@ -201,11 +201,25 @@ test('Into the Core stays pinned and reversible through the project reveal',asyn
       await expect(caption).toHaveText(name);
       await expect(stage).toHaveJSProperty('inert',fraction>=.2);
       expect((await stage.boundingBox())!.y).toBeCloseTo(header,0);
-      if(fraction===.9)await expect(deck).toHaveCSS('clip-path',/^circle/);
+      if(fraction===.9){
+        await expect(deck).toHaveCSS('clip-path',/^circle/);
+        await expect(page.locator('.project-exit-rim')).toHaveCSS('opacity','1');
+        const offset=await deck.evaluate(element=>{
+          const rim=element.parentElement!.querySelector<HTMLElement>('.project-exit-rim')!;
+          const center=element.querySelectorAll('.core-preview')[1].getBoundingClientRect();
+          const bounds=element.getBoundingClientRect();
+          return Math.hypot(
+            bounds.left+parseFloat(rim.style.getPropertyValue('--rim-x'))-center.left-center.width/2,
+            bounds.top+parseFloat(rim.style.getPropertyValue('--rim-y'))-center.top-center.height/2,
+          );
+        });
+        expect(offset).toBeLessThan(1);
+      }
     }
     if(!reverse){
       await seek(1);
       await expect(deck).toHaveCSS('clip-path','none');
+      await expect(page.locator('.project-exit-rim')).toHaveCSS('opacity','0');
       await expect(page.locator('.core-preview').first()).toHaveAttribute('data-live','true');
     }
   }

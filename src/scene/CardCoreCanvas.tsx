@@ -56,6 +56,8 @@ export default function CardCoreCanvas({ previews, wake, paused, covered }: Prop
 
   useEffect(() => {
     const node = canvas.current!;
+    const deck = node.closest<HTMLElement>('.project-loadout')!;
+    const anchor = deck.parentElement!;
     let renderer: T.WebGLRenderer;
     try {
       const options = { canvas: node, alpha: true, antialias: true, powerPreference: 'low-power' as const };
@@ -72,9 +74,9 @@ export default function CardCoreCanvas({ previews, wake, paused, covered }: Prop
     let dirty = true, lost = false;
 
     function schedule() {
-      if (!frame && !lost && !document.hidden && !config.current.covered && visible.size) {
+      if (!frame && !lost && !document.hidden && !config.current.covered && (visible.size || anchor.hasAttribute('data-in-transit'))) {
         frame = requestAnimationFrame(draw);
-      } else if (frame && (lost || document.hidden || config.current.covered || !visible.size)) {
+      } else if (frame && (lost || document.hidden || config.current.covered || (!visible.size && !anchor.hasAttribute('data-in-transit')))) {
         cancelAnimationFrame(frame);
         frame = 0;
         lastDraw = 0;
@@ -84,12 +86,14 @@ export default function CardCoreCanvas({ previews, wake, paused, covered }: Prop
 
     function draw(time: number) {
       frame = 0;
-      if (lost || document.hidden || config.current.covered || !visible.size) return;
+      if (lost || document.hidden || config.current.covered || (!visible.size && !anchor.hasAttribute('data-in-transit'))) return;
       if (!dirty && time - lastDraw < 29) { schedule(); return; }
       const dt = lastDraw ? Math.min(.04, (time - lastDraw) / 1000) : 0;
       lastDraw = time;
       dirty = false;
       const still = config.current.paused;
+      const inTransit = anchor.hasAttribute('data-in-transit');
+      const exitLight = Number(deck.style.getPropertyValue('--exit-light'));
       const sheet = node.getBoundingClientRect();
       const nextRatio = Math.min(window.devicePixelRatio || 1, 1.3);
       if (!sheet.width || !sheet.height) return;
@@ -103,7 +107,7 @@ export default function CardCoreCanvas({ previews, wake, paused, covered }: Prop
       renderer.clear();
       renderer.setScissorTest(true);
       for (const view of views) {
-        if (!visible.has(view.element)) continue;
+        if (!visible.has(view.element) && !inTransit) continue;
         const { index } = view;
         const preview = previews[index];
         const area = view.element.getBoundingClientRect();
@@ -116,11 +120,12 @@ export default function CardCoreCanvas({ previews, wake, paused, covered }: Prop
         const clipX = Math.max(0, left), clipY = Math.max(0, bottom);
         if (rightEdge <= clipX || topEdge <= clipY) continue;
         const opacity = Number(getComputedStyle(view.element.closest('[data-handoff-card]')!).opacity);
-        if (opacity < .16) continue;
+        if (opacity <= 0) continue;
         const follow = still ? 1 : 1 - Math.exp(-dt * (preview.held ? 25 : 14));
+        const idle = inTransit ? 1 - exitLight : 1;
         if (!still && !preview.held) {
-          view.age += dt;
-          preview.target.yaw += dt * speeds[index] * (preview.hovered ? .35 : 1);
+          view.age += dt * idle;
+          preview.target.yaw += dt * idle * speeds[index] * (preview.hovered ? .35 : 1);
         }
         const hovering = !still && preview.hovered && !preview.held;
         view.hover = T.MathUtils.lerp(view.hover, +hovering, follow);
@@ -131,7 +136,7 @@ export default function CardCoreCanvas({ previews, wake, paused, covered }: Prop
         preview.shown.roll = T.MathUtils.lerp(preview.shown.roll, preview.target.roll, follow);
         view.core.rotation.set(preview.shown.pitch, preview.shown.yaw, preview.shown.roll);
         view.core.position.y = still ? 0 : Math.sin(view.age * frequencies[index]) * heights[index];
-        view.rim.intensity = 2.75 + view.hover * 1.05;
+        view.rim.intensity = 2.75 + view.hover * 1.05 + exitLight * (index === 1 ? 1.3 : .35);
         view.material.emissiveIntensity = .068 + (still ? 0 : .025 * Math.sin(view.age * 1.65)) + view.hover * .04;
         view.material.opacity = opacity;
         view.material.transparent = opacity < .99;
@@ -171,12 +176,14 @@ export default function CardCoreCanvas({ previews, wake, paused, covered }: Prop
     function restored() { lost = false; refresh(); }
 
     wake.current = refresh;
+    deck.addEventListener('loadout-handoff', refresh);
     addEventListener('scroll', refresh, { passive: true });
     document.addEventListener('visibilitychange', refresh);
     node.addEventListener('webglcontextlost', contextLost);
     node.addEventListener('webglcontextrestored', restored);
     return () => {
       wake.current = () => {};
+      deck.removeEventListener('loadout-handoff', refresh);
       removeEventListener('scroll', refresh);
       document.removeEventListener('visibilitychange', refresh);
       node.removeEventListener('webglcontextlost', contextLost);

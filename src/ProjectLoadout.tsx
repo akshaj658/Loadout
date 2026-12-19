@@ -132,8 +132,8 @@ export default function ProjectLoadout({ index, previews, paused, covered, onSel
         setMounted(true);
         observer.disconnect();
       }
-    }, { rootMargin: '170px 0px' });
-    observer.observe(grid.current!);
+    }, { rootMargin: '1500px 0px' });
+    observer.observe(grid.current!.closest('#projects')!);
     return () => observer.disconnect();
   }, []);
 
@@ -151,7 +151,6 @@ export default function ProjectLoadout({ index, previews, paused, covered, onSel
             <ProjectCard key={entry.id} index={i} preview={previews[i]} selected={i === index} wake={() => wake.current()}
               onSelect={() => onSelect(i)} onInspect={(button, orientation) => onInspect(i, button, orientation)} />)}
         </ul>
-        {mounted && <OptionalContentBoundary fallback={null}><Suspense fallback={null}><CardCoreCanvas previews={previews} wake={wake} paused={paused} covered={covered} /></Suspense></OptionalContentBoundary>}
       </div>
 
       <div className="equipped-project" data-project-id={project.id} aria-live="polite" aria-atomic="true">
@@ -164,7 +163,9 @@ export default function ProjectLoadout({ index, previews, paused, covered, onSel
           </ul>
         </motion.div>
       </div>
+        {mounted && <OptionalContentBoundary fallback={null}><Suspense fallback={null}><CardCoreCanvas previews={previews} wake={wake} paused={paused} covered={covered} /></Suspense></OptionalContentBoundary>}
       </div>
+      <div className="project-exit-rim" aria-hidden="true" />
     </section>
   );
 }

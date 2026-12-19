@@ -49,7 +49,7 @@ void main() {
 
 export const lensFragment = `
 uniform sampler2D cloud;
-uniform float time, pull, travel, opening, pulse;
+uniform float time, pull, travel, pulse;
 varying vec2 field;
 varying vec2 ray;
 const float tau=6.2831853;
@@ -126,7 +126,5 @@ void main() {
     col+=vec3(.56,.16,.025)*band(edge,5.5)*(.26+clouds);
   }
   float alpha=1.-smoothstep(.68,1.,r);
-  float exitR=length(ray)-opening;
-  col+=vec3(.99,.56,.21)*(band(exitR,245.)+.25*band(exitR,34.))*smoothstep(.0,.06,opening);
   gl_FragColor=vec4(col,alpha);
 }`;

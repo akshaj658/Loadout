@@ -7,7 +7,7 @@ import {disposeModel} from './model';
 
 const tau=Math.PI*2;
 const ramp=T.MathUtils.smoothstep;
-type Drive={handoff:number;inspect:number;aperture:number};
+type Drive={handoff:number;inspect:number};
 type Cursor={x:number;y:number};
 
 // Turn a chamfered section around the bore, in chamber-local XY.
@@ -101,7 +101,7 @@ function buildReactor(finish:T.Texture,compact:boolean){
   const lamp=new T.PointLight(0xff7924,1,2,2);
   root.add(lamp);
   const uniforms={time:{value:0},cloud:{value:field},radius:{value:.32},pull:{value:0},
-    travel:{value:0},pulse:{value:1},opening:{value:0}};
+    travel:{value:0},pulse:{value:1}};
   const lens=mesh(root,new T.PlaneGeometry(.48,.48),
     new T.ShaderMaterial({vertexShader:lensVertex,fragmentShader:lensFragment,uniforms,
       transparent:true,depthWrite:false,toneMapped:false,side:T.DoubleSide,forceSinglePass:true}));
@@ -122,7 +122,7 @@ function buildReactor(finish:T.Texture,compact:boolean){
     const p=drive.handoff;
     const release=ramp(p,.20,.285), open=Math.max(ramp(p,.26,.407),drive.inspect);
     const pull=ramp(p,.395,.60);
-    const travel=ramp(p,.475,.98);
+    const travel=ramp(p,.475,.945);
     const spin=16*Math.pow(ramp(p,.16,.625),2);
     const delta=paused?0:Math.min(.06,dt);
     age+=delta;
@@ -140,7 +140,6 @@ function buildReactor(finish:T.Texture,compact:boolean){
     uniforms.pulse.value=1.04+pulse+.15*open;
     uniforms.radius.value=.31+open*.105+pull*.69;
     uniforms.travel.value=travel;
-    uniforms.opening.value=drive.aperture;
 
     const exterior=p<.62;
     for(const child of root.children)child.visible=exterior||child===lamp||child===lens;

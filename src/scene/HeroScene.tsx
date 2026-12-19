@@ -25,7 +25,7 @@ export class RenderBoundary extends Component<{children:ReactNode;fallback:React
   render(){return this.state.failed?this.props.fallback:this.props.children;}
 }
 type PointerLook={x:number;y:number};
-type Signal={open:number;inspect:number;light:number;handoff:number;aperture:number;story:ScrollPose};
+type Signal={open:number;inspect:number;light:number;handoff:number;story:ScrollPose};
 
 type SceneProps={transitioning:boolean;attempt?:number;orbiting:boolean;entering:boolean;entrancePose:RefObject<EntrancePose>;selectedPart:string|null;onPartSelect:(id:string)=>void;paused:boolean;inspecting:boolean;partInspecting?:boolean;reset:number;onInspect:()=>void;onReady:()=>void;onUnavailable:()=>void;hidden:boolean};
 type Pick=(x:number,y:number,touch:boolean)=>string|null;
@@ -180,7 +180,7 @@ function World({attempt,orbiting,gunView,entering,entrancePose,selectedPart,hove
       const fit=Math.min(1,scale);
       const dive=T.MathUtils.smoothstep(progress,.38,.69);
       const approachZ=(3.06-1.20*T.MathUtils.smoothstep(progress,.17,.42))/fit;
-      const z=T.MathUtils.lerp(approachZ,-.24,dive)-14*T.MathUtils.smoothstep(progress,.665,.98);
+      const z=T.MathUtils.lerp(approachZ,-.24,dive)-14*T.MathUtils.smoothstep(progress,.665,.945);
       approach.copy(projected);
       approach.z+=modelSize*z;
       lens.position.lerp(approach,framing);
@@ -232,7 +232,7 @@ export default function HeroScene({transitioning,attempt=0,orbiting,entering,ent
     const frame = requestAnimationFrame(() => ScrollTrigger.refresh());
     return () => cancelAnimationFrame(frame);
   },[entering]);
-  const rig=useRef<Signal>({open:paused?0:1,inspect:0,light:0,handoff:0,aperture:0,story:createScrollPose()});
+  const rig=useRef<Signal>({open:paused?0:1,inspect:0,light:0,handoff:0,story:createScrollPose()});
   const [parked,setParked]=useState(false);
   const [ready,setReady]=useState(false),[failed,setFailed]=useState(false),[visible,setVisible]=useState(true);
   const loaded=useCallback(()=>{setReady(true);onReady();},[onReady]);
@@ -261,9 +261,28 @@ export default function HeroScene({transitioning,attempt=0,orbiting,entering,ent
     const caption=scene.querySelector<HTMLElement>('.artifact-caption .micro');
     const header=document.querySelector<HTMLElement>('body > #root > header');
     const heading=projects.querySelector('.loadout-heading');
-    const cards=projects.querySelectorAll('[data-handoff-card]');
+    const cards=Array.from(projects.querySelectorAll<HTMLElement>('[data-handoff-card]'));
+    const [leftCard, centerCard, rightCard]=cards;
+    const centerPreview=centerCard.querySelector<HTMLElement>('.core-preview')!;
+    const rim=projects.querySelector<HTMLElement>('.project-exit-rim')!;
     const summary=projects.querySelector('.equipped-project');
-    let centerY=scene.offsetHeight/2, diagonal=Math.hypot(scene.offsetWidth,scene.offsetHeight)/2;
+    const exit={radius:0,settle:0,rim:0,light:0};
+    let boreX=0,boreY=0,previewX=0,previewY=0,viewportHeight=0;
+    const measureExit=()=>{
+      const transform=centerCard.style.transform;
+      centerCard.style.transform='';
+      const previewBounds=centerPreview.getBoundingClientRect();
+      const deckBounds=deck.getBoundingClientRect();
+      const cardBounds=centerCard.getBoundingClientRect();
+      centerCard.style.transformOrigin=`${previewBounds.left-cardBounds.left+previewBounds.width/2}px ${previewBounds.top-cardBounds.top+previewBounds.height/2}px`;
+      centerCard.style.transform=transform;
+      const headerHeight=header?.offsetHeight??0;
+      boreX=scene.offsetWidth/2;
+      boreY=scene.offsetHeight/2+parseFloat(getComputedStyle(scene).top)-headerHeight;
+      previewX=previewBounds.left-deckBounds.left+previewBounds.width/2;
+      previewY=previewBounds.top-deckBounds.top+previewBounds.height/2;
+      viewportHeight=window.innerHeight-headerHeight;
+    };
     function updateCaption(progress:number){
       stage.current?.toggleAttribute('data-transforming',progress>.09);
       const beat=descendingBeats.find(beat=>progress>=beat.at);
@@ -272,22 +291,36 @@ export default function HeroScene({transitioning,attempt=0,orbiting,entering,ent
     let covered=false;
     const draw=(time:number)=>{
       updateCaption(time);
-      const aperture=T.MathUtils.smoothstep(time,.80,.996)*1.04;
-      rig.current.aperture=aperture;
+
       scene.style.setProperty('--exit-progress',T.MathUtils.smoothstep(time,0,.20).toFixed(4));
       scene.inert=time>=.20;
       // The anchor remains in flow. Only its contents ride the pinned camera.
       const complete=time>=.9995;
       if(complete!==covered){covered=complete;setParked(complete);}
       const active=time>.80&&!complete;
-      projects.toggleAttribute('data-in-transit',active&&aperture<1);
+      projects.toggleAttribute('data-in-transit',active);
       const offset=active?Math.min(0,(header?.offsetHeight??0)-projects.getBoundingClientRect().top):0;
+      const remaining=1-exit.settle;
+      const centerX=T.MathUtils.lerp(boreX,previewX,exit.settle);
+      const centerY=T.MathUtils.lerp(boreY,previewY,exit.settle);
+      const reach=Math.hypot(Math.max(centerX,2*boreX-centerX),Math.max(centerY,viewportHeight-centerY));
+      const radius=exit.radius*(reach+6);
       deck.style.transform=active?'translateY('+offset+'px)':'';
-      deck.style.clipPath=complete?'':active?'circle('+aperture*diagonal+'px at 50% '+centerY+'px)':'inset(50%)';
+      deck.style.clipPath=complete?'':active?'circle('+radius+'px at '+centerX+'px '+centerY+'px)':'inset(50%)';
+      centerCard.style.transform=active
+        ? `translate(${(boreX-previewX)*remaining}px,${(boreY-previewY)*remaining}px) scale(${1+remaining*.30})` : '';
+      deck.style.setProperty('--exit-light',String(active?exit.light:0));
+      rim.style.transform=deck.style.transform;
+      rim.style.height=viewportHeight+'px';
+      rim.style.setProperty('--rim-x',centerX+'px');
+      rim.style.setProperty('--rim-y',centerY+'px');
+      rim.style.setProperty('--rim-radius',radius+'px');
+      rim.style.opacity=String(active?exit.rim:0);
+      if(active||complete)deck.dispatchEvent(new Event('loadout-handoff'));
       redraw.current();
     };
     const revealFocusedProject=()=>{
-      if(rig.current.aperture<1)projects.scrollIntoView({block:'start',behavior:'instant'});
+      if(!covered)projects.scrollIntoView({block:'start',behavior:'instant'});
     };
     projects.addEventListener('focusin',revealFocusedProject);
     setParked(false);
@@ -298,17 +331,21 @@ export default function HeroScene({transitioning,attempt=0,orbiting,entering,ent
           id:'cinder-story',trigger:journey,start:()=>'top '+(header?.offsetHeight??0)+'px',
           end:()=>'+='+Math.max(1,journey.offsetHeight-scene.offsetHeight),scrub:.52,
           onRefresh:()=>{
-            const top=parseFloat(getComputedStyle(scene).top);
-            centerY=scene.offsetHeight/2+top-(header?.offsetHeight??0);
-            diagonal=Math.hypot(scene.offsetWidth,scene.offsetHeight)/2;
+            measureExit();
             draw(sequence.time());
           },
         },
       });
       buildScrollStory(sequence,target);
-      if(heading)sequence.fromTo(heading,{y:42},{y:0,duration:.145,ease:'power2.out'},.85);
-      if(cards.length)sequence.fromTo(cards,{scale:.62,y:64},{scale:1,y:0,duration:.142,stagger:{each:.021,from:'center'},ease:'power2.out'},.825);
-      if(summary)sequence.fromTo(summary,{y:54},{y:0,duration:.10,ease:'power2.out'},.90);
+      sequence
+        .to(exit,{radius:1,duration:.20,ease:'sine.inOut'},.80)
+        .to(exit,{settle:1,duration:.125,ease:'sine.inOut'},.82)
+        .to(exit,{rim:1,light:1,duration:.043,ease:'sine.out'},.80)
+        .to(exit,{rim:0,light:0,duration:.055,ease:'sine.inOut'},.945);
+      sequence.fromTo(centerCard,{'--card-chrome':0},{'--card-chrome':1,duration:.10,ease:'sine.inOut'},.845);
+      sequence.fromTo([leftCard,rightCard],{opacity:0,y:24},{opacity:1,y:0,duration:.085,stagger:.025,ease:'sine.out'},.87);
+      if(heading)sequence.fromTo(heading,{opacity:0,y:16},{opacity:1,y:0,duration:.08,ease:'sine.out'},.91);
+      if(summary)sequence.fromTo(summary,{opacity:0,y:18},{opacity:1,y:0,duration:.065,ease:'sine.out'},.935);
     },journey);
     ScrollTrigger.refresh();
     const refresh=requestAnimationFrame(()=>ScrollTrigger.refresh());
@@ -317,12 +354,14 @@ export default function HeroScene({transitioning,attempt=0,orbiting,entering,ent
       cancelAnimationFrame(resizeRaf);
       resizeRaf=requestAnimationFrame(()=>ScrollTrigger.refresh());
     });
-    ro.observe(journey);ro.observe(scene);
+    ro.observe(journey);ro.observe(scene);ro.observe(deck);
     return ()=>{
       ro.disconnect();cancelAnimationFrame(resizeRaf);cancelAnimationFrame(refresh);
       ctx.revert();copyScrollPose(target,rest);rig.current.handoff=0;
       scene.style.setProperty('--exit-progress','0');
-      rig.current.aperture=0;
+      centerCard.style.transform=centerCard.style.transformOrigin='';
+      rim.style.opacity='0';
+      deck.style.removeProperty('--exit-light');
       projects.removeEventListener('focusin',revealFocusedProject);
       scene.inert=false;
       projects.removeAttribute('data-in-transit');
